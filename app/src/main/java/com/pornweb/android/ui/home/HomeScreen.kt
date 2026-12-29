@@ -29,6 +29,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -61,6 +62,7 @@ import com.pornweb.android.ui.theme.PwPlaceholder
 import com.pornweb.android.ui.theme.PwSurface
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -76,6 +78,7 @@ fun HomeScreen(onOpenMedia: (Long) -> Unit, onOpenLibrary: (String?) -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var showRenew by remember { mutableStateOf(false) }
     var showUsdtRenew by remember { mutableStateOf(false) }
+    var lastSyncAt by remember { mutableLongStateOf(0L) }
     val scope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -98,6 +101,14 @@ fun HomeScreen(onOpenMedia: (Long) -> Unit, onOpenLibrary: (String?) -> Unit) {
             continueItems = cont.await()
             latest = late.await()
             libraries = libs.await()
+            lastSyncAt = System.currentTimeMillis()
+        }
+    }
+
+    suspend fun refreshContinueOnly() {
+        try {
+            continueItems = c.api.continueWatching().items.orEmpty()
+        } catch (_: Exception) {
         }
     }
 
@@ -106,10 +117,28 @@ fun HomeScreen(onOpenMedia: (Long) -> Unit, onOpenLibrary: (String?) -> Unit) {
         try { load() } finally { refreshing = false }
     }
 
+    LaunchedEffect(Unit) {
+        c.mediaUpdated.collectLatest {
+            refreshContinueOnly()
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        c.libraryRefresh.collectLatest {
+            load()
+        }
+    }
+
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                scope.launch { c.refreshCurrentUser() }
+                scope.launch {
+                    c.refreshCurrentUser()
+                    val elapsed = System.currentTimeMillis() - lastSyncAt
+                    if (lastSyncAt > 0L && (elapsed > 5_000L || error != null)) {
+                        load()
+                    }
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -120,7 +149,11 @@ fun HomeScreen(onOpenMedia: (Long) -> Unit, onOpenLibrary: (String?) -> Unit) {
         AccessRenewDialog(
             onDismiss = { showRenew = false },
             onActivated = {
-                scope.launch { c.refreshCurrentUser() }
+                scope.launch {
+                    c.refreshCurrentUser()
+                    c.notifyLibraryRefresh()
+                    load()
+                }
             },
             onUsdtRenew = { showUsdtRenew = true }
         )
@@ -129,7 +162,13 @@ fun HomeScreen(onOpenMedia: (Long) -> Unit, onOpenLibrary: (String?) -> Unit) {
     if (showUsdtRenew) {
         UsdtRenewDialog(
             onDismiss = { showUsdtRenew = false },
-            onPaid = { scope.launch { c.refreshCurrentUser() } }
+            onPaid = {
+                scope.launch {
+                    c.refreshCurrentUser()
+                    c.notifyLibraryRefresh()
+                    load()
+                }
+            }
         )
     }
 

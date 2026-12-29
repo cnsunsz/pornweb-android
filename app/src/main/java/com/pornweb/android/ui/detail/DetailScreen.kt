@@ -37,6 +37,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -44,6 +45,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -86,6 +91,17 @@ fun DetailScreen(
     var showUsdtRenew by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    suspend fun silentRefresh() {
+        try {
+            val d = c.api.detail(id)
+            item = d
+            if (d.progressPart != null) part = d.progressPart
+            error = null
+        } catch (_: Exception) {
+        }
+    }
 
     if (showRenew) {
         AccessRenewDialog(
@@ -93,6 +109,7 @@ fun DetailScreen(
             onActivated = {
                 scope.launch {
                     c.refreshCurrentUser()
+                    c.notifyLibraryRefresh()
                     // reload detail after renew
                     loading = true
                     error = null
@@ -117,6 +134,7 @@ fun DetailScreen(
             onPaid = {
                 scope.launch {
                     c.refreshCurrentUser()
+                    c.notifyLibraryRefresh()
                     loading = true
                     error = null
                     try {
@@ -152,6 +170,27 @@ fun DetailScreen(
         } finally {
             loading = false
         }
+    }
+
+    LaunchedEffect(id) {
+        c.mediaUpdated.collectLatest { updatedId ->
+            if (updatedId == id) silentRefresh()
+        }
+    }
+
+    DisposableEffect(lifecycleOwner, id) {
+        var firstResume = true
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                if (firstResume) {
+                    firstResume = false
+                } else {
+                    scope.launch { silentRefresh() }
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     val media = item

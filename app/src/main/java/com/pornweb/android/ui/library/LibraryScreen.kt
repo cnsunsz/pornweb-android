@@ -42,6 +42,9 @@ import com.pornweb.android.data.LibraryItem
 import com.pornweb.android.data.MediaItem
 import com.pornweb.android.ui.components.PosterGridCard
 import com.pornweb.android.ui.theme.PwMuted
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -93,15 +96,50 @@ fun LibraryScreen(initialFolder: String?, onOpenMedia: (Long) -> Unit) {
         }
     }
 
+    suspend fun loadMeta() {
+        coroutineScope {
+            val g = async { try { c.parseStringList(c.api.genres()) } catch (_: Exception) { emptyList() } }
+            val f = async { try { c.parseFolders(c.api.folders()) } catch (_: Exception) { emptyList() } }
+            val l = async { try { c.parseLibraries(c.api.libraries()) } catch (_: Exception) { emptyList() } }
+            genres = g.await()
+            folders = f.await()
+            libraries = l.await()
+        }
+    }
+
+    LaunchedEffect(initialFolder) {
+        val next = initialFolder.orEmpty()
+        if (next != folder) {
+            folder = next
+        }
+    }
+
     LaunchedEffect(Unit) {
         refreshing = true
         try {
             fetch(true)
-            genres = try { c.parseStringList(c.api.genres()) } catch (_: Exception) { emptyList() }
-            folders = try { c.parseFolders(c.api.folders()) } catch (_: Exception) { emptyList() }
-            libraries = try { c.parseLibraries(c.api.libraries()) } catch (_: Exception) { emptyList() }
+            loadMeta()
         } finally {
             refreshing = false
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        c.libraryRefresh.collectLatest {
+            fetch(true)
+            loadMeta()
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        c.mediaUpdated.collectLatest { updatedId ->
+            if (items.any { it.mediaId() == updatedId }) {
+                try {
+                    val fresh = c.api.detail(updatedId)
+                    items = items.map { if (it.mediaId() == updatedId) fresh else it }
+                } catch (_: Exception) {
+                }
+            }
         }
     }
 
@@ -131,7 +169,12 @@ fun LibraryScreen(initialFolder: String?, onOpenMedia: (Long) -> Unit) {
     PullToRefreshBox(isRefreshing = refreshing, onRefresh = {
         scope.launch {
             refreshing = true
-            try { fetch(true) } finally { refreshing = false }
+            try {
+                fetch(true)
+                loadMeta()
+            } finally {
+                refreshing = false
+            }
         }
     }) {
         Column(Modifier.fillMaxSize()) {

@@ -117,7 +117,12 @@ fun PornWebRoot() {
     if (showAccessRenew) {
         AccessRenewDialog(
             onDismiss = { showAccessRenew = false },
-            onActivated = { scope.launch { c.refreshCurrentUser() } },
+            onActivated = {
+                scope.launch {
+                    c.refreshCurrentUser()
+                    c.notifyLibraryRefresh()
+                }
+            },
             onUsdtRenew = { showUsdtRenew = true }
         )
     }
@@ -125,7 +130,12 @@ fun PornWebRoot() {
     if (showUsdtRenew) {
         UsdtRenewDialog(
             onDismiss = { showUsdtRenew = false },
-            onPaid = { scope.launch { c.refreshCurrentUser() } }
+            onPaid = {
+                scope.launch {
+                    c.refreshCurrentUser()
+                    c.notifyLibraryRefresh()
+                }
+            }
         )
     }
 

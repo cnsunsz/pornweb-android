@@ -5,11 +5,18 @@ import android.content.Intent
 import android.net.Uri
 import android.util.Log
 import coil.ImageLoader
+import coil.disk.DiskCache
+import coil.key.Keyer
+import coil.memory.MemoryCache
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonElement
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.launch
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
@@ -17,6 +24,7 @@ import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.HttpException
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
+import java.io.File
 import java.util.concurrent.TimeUnit
 
 class AppContainer(context: Context) {
@@ -25,11 +33,46 @@ class AppContainer(context: Context) {
     val playerPrefs = PlayerPrefs(context)
     val gson: Gson = GsonBuilder().create()
 
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     private val _unauthorized = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val unauthorized = _unauthorized.asSharedFlow()
 
     private val _accessExpired = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val accessExpired = _accessExpired.asSharedFlow()
+
+    /** Emitted with mediaId whenever playback progress is saved to server. */
+    private val _mediaUpdated = MutableSharedFlow<Long>(extraBufferCapacity = 16)
+    val mediaUpdated = _mediaUpdated.asSharedFlow()
+
+    /** Emitted when access/membership or library data should be refreshed globally. */
+    private val _libraryRefresh = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
+    val libraryRefresh = _libraryRefresh.asSharedFlow()
+
+    fun notifyMediaUpdated(mediaId: Long) {
+        if (mediaId > 0L) _mediaUpdated.tryEmit(mediaId)
+    }
+
+    fun notifyLibraryRefresh() {
+        _libraryRefresh.tryEmit(Unit)
+    }
+
+    fun saveProgressAsync(mediaId: Long, positionSec: Double, durationSec: Double, part: Int) {
+        if (mediaId <= 0L) return
+        if (positionSec < 1.0 && durationSec <= 0.0) return
+        appScope.launch {
+            try {
+                val resp = api.saveProgress(
+                    mediaId,
+                    ProgressRequest(position = positionSec, duration = durationSec, part = part)
+                )
+                if (resp.isSuccessful) {
+                    notifyMediaUpdated(mediaId)
+                }
+            } catch (_: Exception) {
+            }
+        }
+    }
 
     private val baseUrlInterceptor = Interceptor { chain ->
         val orig = chain.request()
@@ -118,6 +161,35 @@ class AppContainer(context: Context) {
 
     val imageLoader: ImageLoader = ImageLoader.Builder(context)
         .okHttpClient(imageHttpClient)
+        .components {
+            // Strip rotating ?token=... from cache keys so Coil cache survives re-login.
+            add(Keyer<String> { data, _ ->
+                if (data.contains("/api/") && data.contains("token=")) {
+                    data.replace(Regex("([?&])token=[^&]*(&?)")) { m ->
+                        val prefix = m.groupValues[1]
+                        val suffix = m.groupValues[2]
+                        when {
+                            prefix == "?" && suffix == "&" -> "?"
+                            prefix == "&" && suffix == "&" -> "&"
+                            else -> ""
+                        }
+                    }
+                } else {
+                    null
+                }
+            })
+        }
+        .memoryCache {
+            MemoryCache.Builder(context)
+                .maxSizePercent(0.20)
+                .build()
+        }
+        .diskCache {
+            DiskCache.Builder()
+                .directory(File(context.cacheDir, "image_cache"))
+                .maxSizeBytes(256L * 1024L * 1024L)
+                .build()
+        }
         .crossfade(true)
         .respectCacheHeaders(false)
         .build()
@@ -257,9 +329,13 @@ class AppContainer(context: Context) {
 
     suspend fun refreshCurrentUser(): User? {
         if (!tokenStore.hasToken()) return null
+        val prevActive = tokenStore.user?.accessActive
         return try {
             val u = api.me()
             tokenStore.user = u
+            if (prevActive == false && u.accessActive == true) {
+                notifyLibraryRefresh()
+            }
             u
         } catch (_: Exception) {
             null
@@ -279,6 +355,7 @@ class AppContainer(context: Context) {
     suspend fun activateAccess(inviteCode: String): ActivateResponse {
         val resp = api.activate(ActivateRequest(inviteCode = normalizeInviteCode(inviteCode)))
         resp.user?.let { tokenStore.user = it }
+        notifyLibraryRefresh()
         return resp
     }
 

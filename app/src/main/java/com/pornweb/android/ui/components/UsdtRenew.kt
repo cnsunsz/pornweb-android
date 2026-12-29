@@ -47,23 +47,27 @@ private const val POLL_TIMEOUT_MS = 5 * 60_000L
 private const val METHOD_USDT = "usdt"
 private const val METHOD_PAYPAL = "paypal"
 
-/** Normalize server methods; null/empty → usdt-only (old servers). */
+/** Normalize server methods: null → old server default [usdt]; explicit empty [] → all disabled. */
 private fun normalizeMethods(raw: List<String>?): List<String> {
-    val cleaned = raw.orEmpty()
+    if (raw == null) return listOf(METHOD_USDT)
+    return raw
         .map { it.trim().lowercase() }
         .filter { it.isNotEmpty() }
         .distinct()
-    return if (cleaned.isEmpty()) listOf(METHOD_USDT) else cleaned
 }
 
 private fun renewTitle(methods: List<String>): String =
-    if (METHOD_PAYPAL in methods) "在线续费" else "USDT 续费"
+    if (METHOD_PAYPAL in methods || methods.isEmpty()) "在线续费" else "USDT 续费"
 
 private fun renewBlurb(methods: List<String>, selected: String): String = when {
-    METHOD_PAYPAL in methods && selected == METHOD_PAYPAL ->
+    methods.isEmpty() ->
+        "当前未开启在线续费方式，请使用授权码续期或联系管理员。"
+    METHOD_PAYPAL in methods && METHOD_USDT in methods && selected == METHOD_PAYPAL ->
         "使用 PayPal 付费开通/续期。下单后将打开支付页，到账后自动刷新权限。"
-    METHOD_PAYPAL in methods ->
+    METHOD_PAYPAL in methods && METHOD_USDT in methods ->
         "可选 USDT(TRC20) 或 PayPal。下单后将打开支付页，到账后自动刷新权限。"
+    METHOD_PAYPAL in methods ->
+        "使用 PayPal 付费开通/续期。下单后将打开支付页，到账后自动刷新权限。"
     else ->
         "使用 USDT(TRC20) 付费开通/续期。下单后将打开支付页，到账后自动刷新权限。"
 }
@@ -141,7 +145,7 @@ private fun UsdtRenewContent(
     fun applyMethods(raw: List<String>?) {
         val m = normalizeMethods(raw)
         methods = m
-        if (selectedMethod !in m) {
+        if (m.isNotEmpty() && selectedMethod !in m) {
             selectedMethod = m.first()
         }
         onTitleChange?.invoke(renewTitle(m))
@@ -189,6 +193,7 @@ private fun UsdtRenewContent(
                             val toast = if (method == METHOD_PAYPAL) "PayPal 续费成功" else "USDT 续费成功"
                             Toast.makeText(context, toast, Toast.LENGTH_SHORT).show()
                             c.refreshCurrentUser()
+                            c.notifyLibraryRefresh()
                             orderingPlanId = null
                             onPaid()
                             break
@@ -308,6 +313,13 @@ private fun UsdtRenewContent(
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                     Text("加载套餐…", color = PwMuted, style = MaterialTheme.typography.bodySmall)
                 }
+            }
+            methods.isEmpty() -> {
+                Text(
+                    "暂无可用在线支付方式",
+                    color = PwMuted,
+                    style = MaterialTheme.typography.bodySmall
+                )
             }
             loadError != null && plans.isEmpty() -> {
                 Text(

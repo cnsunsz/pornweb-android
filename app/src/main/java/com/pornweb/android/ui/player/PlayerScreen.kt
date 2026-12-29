@@ -102,6 +102,9 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.C
@@ -710,6 +713,18 @@ private fun PlayerBody(
         positionMs = target
     }
 
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    DisposableEffect(lifecycleOwner, player, id, part) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
+                saveProgress(c, id, part, player)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     DisposableEffect(player) {
         onDispose {
@@ -1874,10 +1889,5 @@ private fun saveProgress(
     val pos = player.currentPosition.coerceAtLeast(0) / 1000.0
     val dur = player.duration.let { if (it > 0) it / 1000.0 else 0.0 }
     if (pos < 1 && dur <= 0) return
-    CoroutineScope(Dispatchers.IO).launch {
-        try {
-            c.api.saveProgress(id, ProgressRequest(position = pos, duration = dur, part = part))
-        } catch (_: Exception) {
-        }
-    }
+    c.saveProgressAsync(id, pos, dur, part)
 }
