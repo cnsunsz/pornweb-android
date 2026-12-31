@@ -24,8 +24,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -171,6 +177,7 @@ fun ContinueWatchingCard(
     val shape = RoundedCornerShape(16.dp)
     val ratio = item.progressRatio()
     val remaining = formatRemainingLabel(item)
+    var isPortraitImage by remember(imageUrl) { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -187,14 +194,33 @@ fun ContinueWatchingCard(
                 .border(0.9.dp, PosterRimBrush, shape)
         ) {
             if (imageUrl.isNotBlank()) {
+                val req = ImageRequest.Builder(context)
+                    .data(imageUrl)
+                    .crossfade(true)
+                    .build()
+                if (isPortraitImage) {
+                    AsyncImage(
+                        model = req,
+                        imageLoader = loader,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .blur(16.dp)
+                            .alpha(0.42f)
+                    )
+                }
                 AsyncImage(
-                    model = ImageRequest.Builder(context)
-                        .data(imageUrl)
-                        .crossfade(true)
-                        .build(),
+                    model = req,
                     imageLoader = loader,
                     contentDescription = item.displayTitle(),
-                    contentScale = ContentScale.Crop,
+                    contentScale = if (isPortraitImage) ContentScale.Fit else ContentScale.Crop,
+                    onSuccess = { state ->
+                        val s = state.painter.intrinsicSize
+                        if (s.width > 0f && s.height > 0f) {
+                            isPortraitImage = s.height > s.width * 1.05f
+                        }
+                    },
                     modifier = Modifier.fillMaxSize()
                 )
             }

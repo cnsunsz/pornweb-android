@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayCircleOutline
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -83,11 +84,14 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil.annotation.ExperimentalCoilApi
 import com.pornweb.android.BuildConfig
 import com.pornweb.android.PornWebApp
+import com.pornweb.android.data.AppUpdateInfo
 import com.pornweb.android.data.MediaItem
 import com.pornweb.android.data.PasswordChangeRequest
 import com.pornweb.android.data.PaymentOrderStatusResponse
+import com.pornweb.android.data.UpdateCheckResult
 import com.pornweb.android.data.User
 import com.pornweb.android.ui.components.AccessRenewDialog
+import com.pornweb.android.ui.components.AppUpdateDialog
 import com.pornweb.android.ui.components.ContinueWatchingCard
 import com.pornweb.android.ui.components.UsdtRenewDialog
 import com.pornweb.android.ui.theme.LiquidDockBottomPadding
@@ -145,6 +149,9 @@ fun SettingsScreen(
     var showOrders by remember { mutableStateOf(false) }
     var showChangePassword by remember { mutableStateOf(false) }
     var showDeleteAccount by remember { mutableStateOf(false) }
+    var checkingUpdate by remember { mutableStateOf(false) }
+    var manualUpdateInfo by remember { mutableStateOf<AppUpdateInfo?>(null) }
+    val detectedUpdate by c.appUpdater.availableUpdate.collectAsState()
 
     val scope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -243,6 +250,39 @@ fun SettingsScreen(
                 onLoggedOut()
             }
         )
+    }
+
+    if (manualUpdateInfo != null) {
+        AppUpdateDialog(
+            info = manualUpdateInfo!!,
+            onDismiss = { manualUpdateInfo = null },
+            allowIgnore = false
+        )
+    }
+
+    fun triggerManualUpdateCheck() {
+        if (checkingUpdate) return
+        scope.launch {
+            checkingUpdate = true
+            try {
+                when (val res = c.appUpdater.checkLatest(force = true)) {
+                    is UpdateCheckResult.Available -> manualUpdateInfo = res.info
+                    is UpdateCheckResult.UpToDate -> {
+                        Toast.makeText(
+                            context,
+                            "当前已是最新版本 v${BuildConfig.VERSION_NAME}",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                    is UpdateCheckResult.Error -> {
+                        Toast.makeText(context, res.message, Toast.LENGTH_SHORT).show()
+                    }
+                    is UpdateCheckResult.Skipped -> Unit
+                }
+            } finally {
+                checkingUpdate = false
+            }
+        }
     }
 
     val membership = remember(user) { resolveMembershipInfo(user) }
@@ -359,6 +399,24 @@ fun SettingsScreen(
                             trailingBadge = "在线",
                             trailingBadgeColor = PwSuccess,
                             onClick = onEditServer
+                        )
+                        LiquidGlassDivider(modifier = Modifier.padding(start = 48.dp))
+                        SettingsActionRow(
+                            icon = Icons.Rounded.SystemUpdate,
+                            iconTint = PwAccentGlow,
+                            title = "检查应用更新",
+                            subtitle = when {
+                                checkingUpdate -> "正在检查 GitHub 最新版本…"
+                                detectedUpdate != null -> "发现新版本 v${detectedUpdate!!.version}，点击更新"
+                                else -> "当前版本 v${BuildConfig.VERSION_NAME} · 自动检测已开启"
+                            },
+                            trailingBadge = when {
+                                checkingUpdate -> "检查中"
+                                detectedUpdate != null -> "新版本"
+                                else -> null
+                            },
+                            trailingBadgeColor = PwAccentGlow,
+                            onClick = { triggerManualUpdateCheck() }
                         )
                         if (user != null && user?.isAdmin != true) {
                             LiquidGlassDivider(modifier = Modifier.padding(start = 48.dp))

@@ -56,6 +56,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -475,6 +477,7 @@ private fun HeroSpotlightCarousel(
         ) { page ->
             val media = items[page]
             val imageUrl = backdropOf(media)
+            var isPortraitHero by remember(imageUrl) { mutableStateOf(false) }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -482,14 +485,33 @@ private fun HeroSpotlightCarousel(
                     .clickable { onDetail(media.mediaId()) }
             ) {
                 if (imageUrl.isNotBlank()) {
+                    val req = ImageRequest.Builder(context)
+                        .data(imageUrl)
+                        .crossfade(true)
+                        .build()
+                    if (isPortraitHero) {
+                        AsyncImage(
+                            model = req,
+                            imageLoader = app.container.imageLoader,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .blur(22.dp)
+                                .alpha(0.45f)
+                        )
+                    }
                     AsyncImage(
-                        model = ImageRequest.Builder(context)
-                            .data(imageUrl)
-                            .crossfade(true)
-                            .build(),
+                        model = req,
                         imageLoader = app.container.imageLoader,
                         contentDescription = media.displayTitle(),
-                        contentScale = ContentScale.Crop,
+                        contentScale = if (isPortraitHero) ContentScale.Fit else ContentScale.Crop,
+                        onSuccess = { state ->
+                            val s = state.painter.intrinsicSize
+                            if (s.width > 0f && s.height > 0f) {
+                                isPortraitHero = s.height > s.width * 1.15f
+                            }
+                        },
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -769,6 +791,7 @@ private fun LibraryTile(
     val context = LocalContext.current
     var fallbackToPoster by remember(fanartUrl, posterUrl) { mutableStateOf(false) }
     val activeUrl = if (!fallbackToPoster && fanartUrl.isNotBlank()) fanartUrl else posterUrl
+    var isPortraitCover by remember(activeUrl) { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
@@ -794,11 +817,30 @@ private fun LibraryTile(
             .clickable(onClick = onClick)
     ) {
         if (activeUrl.isNotBlank()) {
+            val req = ImageRequest.Builder(context).data(activeUrl).crossfade(true).build()
+            if (isPortraitCover) {
+                AsyncImage(
+                    model = req,
+                    imageLoader = app.container.imageLoader,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .blur(16.dp)
+                        .alpha(0.42f)
+                )
+            }
             AsyncImage(
-                model = ImageRequest.Builder(context).data(activeUrl).crossfade(true).build(),
+                model = req,
                 imageLoader = app.container.imageLoader,
                 contentDescription = lib.displayName(),
-                contentScale = ContentScale.Crop,
+                contentScale = if (isPortraitCover) ContentScale.Fit else ContentScale.Crop,
+                onSuccess = { state ->
+                    val s = state.painter.intrinsicSize
+                    if (s.width > 0f && s.height > 0f) {
+                        isPortraitCover = s.height > s.width * 1.05f
+                    }
+                },
                 onError = {
                     if (!fallbackToPoster && posterUrl.isNotBlank() && posterUrl != fanartUrl) {
                         fallbackToPoster = true

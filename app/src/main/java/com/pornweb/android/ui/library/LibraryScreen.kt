@@ -248,11 +248,11 @@ fun LibraryScreen(initialFolder: String?, onOpenMedia: (Long) -> Unit) {
                 .hazeSource(state = screenHaze)
         ) {
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 112.dp),
+                columns = GridCells.Adaptive(minSize = 104.dp),
                 state = gridState,
                 contentPadding = PaddingValues(
-                    start = 14.dp,
-                    end = 14.dp,
+                    start = 12.dp,
+                    end = 12.dp,
                     top = headerHeightDp + 12.dp,
                     bottom = LiquidDockBottomPadding + navBottom
                 ),

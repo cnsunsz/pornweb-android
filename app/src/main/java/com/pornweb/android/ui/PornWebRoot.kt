@@ -39,9 +39,12 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.pornweb.android.PornWebApp
+import com.pornweb.android.data.AppUpdateInfo
+import com.pornweb.android.data.UpdateCheckResult
 import com.pornweb.android.ui.actors.ActorMediaScreen
 import com.pornweb.android.ui.actors.ActorsScreen
 import com.pornweb.android.ui.components.AccessRenewDialog
+import com.pornweb.android.ui.components.AppUpdateDialog
 import com.pornweb.android.ui.components.UsdtRenewDialog
 import com.pornweb.android.ui.connect.ServerConnectScreen
 import com.pornweb.android.ui.detail.DetailScreen
@@ -57,6 +60,7 @@ import com.pornweb.android.ui.theme.LiquidGlassTabBar
 import com.pornweb.android.ui.theme.LiquidNavTab
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
@@ -90,8 +94,18 @@ fun PornWebRoot() {
 
     var showAccessRenew by remember { mutableStateOf(false) }
     var showUsdtRenew by remember { mutableStateOf(false) }
+    var pendingUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
     val scope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
+
+    // Silent automatic in-app update check on launch (throttled to 4h, respects ignored version)
+    LaunchedEffect(Unit) {
+        delay(1_500L)
+        val res = c.appUpdater.checkLatest(force = false)
+        if (res is UpdateCheckResult.Available) {
+            pendingUpdate = res.info
+        }
+    }
 
     LaunchedEffect(Unit) {
         c.unauthorized.collectLatest {
@@ -140,6 +154,14 @@ fun PornWebRoot() {
                     c.notifyLibraryRefresh()
                 }
             }
+        )
+    }
+
+    if (pendingUpdate != null) {
+        AppUpdateDialog(
+            info = pendingUpdate!!,
+            onDismiss = { pendingUpdate = null },
+            allowIgnore = true
         )
     }
 

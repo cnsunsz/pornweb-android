@@ -169,10 +169,10 @@ fun ActorsScreen(onOpenActor: (String) -> Unit) {
                     }
                 }
                 else -> LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 112.dp),
+                    columns = GridCells.Adaptive(minSize = 104.dp),
                     contentPadding = PaddingValues(
-                        start = 14.dp,
-                        end = 14.dp,
+                        start = 12.dp,
+                        end = 12.dp,
                         top = headerHeightDp + 12.dp,
                         bottom = LiquidDockBottomPadding + navBottom
                     ),
