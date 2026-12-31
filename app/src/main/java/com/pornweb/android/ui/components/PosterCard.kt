@@ -46,6 +46,8 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.pornweb.android.PornWebApp
 import com.pornweb.android.data.MediaItem
+import com.pornweb.android.ui.i18n.AppStrings
+import com.pornweb.android.ui.i18n.LocalAppStrings
 import com.pornweb.android.ui.theme.PwAccent
 import com.pornweb.android.ui.theme.PwAccentGlow
 import com.pornweb.android.ui.theme.PwMuted
@@ -62,16 +64,16 @@ fun formatMediaDuration(seconds: Double?): String? {
     return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
 }
 
-fun formatRemainingLabel(item: MediaItem): String? {
+fun formatRemainingLabel(item: MediaItem, s: AppStrings): String? {
     val dur = item.duration ?: return null
     val pos = item.progress ?: return null
     if (dur <= 0.0 || pos <= 0.0) return null
     val remSec = (dur - pos).coerceAtLeast(0.0)
     val remMin = floor(remSec / 60.0).toInt()
     return when {
-        remMin >= 60 -> "剩 ${remMin / 60}h${remMin % 60}m"
-        remMin >= 1 -> "剩 ${remMin} 分钟"
-        else -> "即将播完"
+        remMin >= 60 -> s.remainingHoursMins(remMin / 60, remMin % 60)
+        remMin >= 1 -> s.remainingMins(remMin)
+        else -> s.almostDone
     }
 }
 
@@ -174,9 +176,10 @@ fun ContinueWatchingCard(
     val app = LocalContext.current.applicationContext as PornWebApp
     val loader = app.container.imageLoader
     val context = LocalContext.current
+    val s = LocalAppStrings.current
     val shape = RoundedCornerShape(16.dp)
     val ratio = item.progressRatio()
-    val remaining = formatRemainingLabel(item)
+    val remaining = formatRemainingLabel(item, s)
     var isPortraitImage by remember(imageUrl) { mutableStateOf(false) }
 
     Column(
@@ -303,7 +306,7 @@ fun ContinueWatchingCard(
         )
         val sub = buildList {
             item.year?.takeIf { it > 0 }?.let { add(it.toString()) }
-            if (ratio > 0f) add("已观看 ${(ratio * 100).toInt()}%")
+            if (ratio > 0f) add(s.watchedPercent((ratio * 100).toInt()))
         }.joinToString(" · ")
         if (sub.isNotEmpty()) {
             Text(

@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.pornweb.android.PornWebApp
+import com.pornweb.android.ui.i18n.LocalAppStrings
 import com.pornweb.android.ui.theme.LiquidGlassBackButton
 import com.pornweb.android.ui.theme.LiquidGlassCard
 import com.pornweb.android.ui.theme.LiquidGlassDivider
@@ -51,6 +52,7 @@ import dev.chrisbanes.haze.hazeSource
 fun PlaybackSettingsScreen(onBack: () -> Unit) {
     val app = LocalContext.current.applicationContext as PornWebApp
     val prefs = app.container.playerPrefs
+    val s = LocalAppStrings.current
 
     var defaultSpeed by remember { mutableFloatStateOf(prefs.defaultSpeed) }
     var longPressSpeed by remember { mutableFloatStateOf(prefs.longPressSpeed) }
@@ -87,7 +89,7 @@ fun PlaybackSettingsScreen(onBack: () -> Unit) {
         ) {
             // Speed & Seek Pill Controls Card
             LiquidGlassCard {
-                SettingGroupTitle("默认倍速")
+                SettingGroupTitle(s.defaultSpeed)
                 ChipRow(
                     options = listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f),
                     selected = defaultSpeed,
@@ -102,7 +104,7 @@ fun PlaybackSettingsScreen(onBack: () -> Unit) {
                 LiquidGlassDivider()
                 Spacer(Modifier.height(14.dp))
 
-                SettingGroupTitle("长按倍速", "按住画面临时加速；松开恢复")
+                SettingGroupTitle(s.longPressSpeed, s.longPressSpeedHint)
                 ChipRow(
                     options = listOf(2.0f, 3.0f, 4.0f),
                     selected = longPressSpeed,
@@ -116,7 +118,7 @@ fun PlaybackSettingsScreen(onBack: () -> Unit) {
                 LiquidGlassDivider()
                 Spacer(Modifier.height(14.dp))
 
-                SettingGroupTitle("跳过间隔", "双击画面或点击底栏快退/快进按钮")
+                SettingGroupTitle(s.skipInterval, s.skipIntervalHint)
                 ChipRow(
                     options = listOf(5, 10, 15, 30),
                     selected = skipSeconds,
@@ -130,7 +132,7 @@ fun PlaybackSettingsScreen(onBack: () -> Unit) {
                 LiquidGlassDivider()
                 Spacer(Modifier.height(14.dp))
 
-                SettingGroupTitle("横向滑动灵敏度", "滑过整屏大约跳过的秒数")
+                SettingGroupTitle(s.horizontalSeekSensitivity, s.horizontalSeekHint)
                 ChipRow(
                     options = listOf(60, 90, 120, 180),
                     selected = swipeSeek,
@@ -144,7 +146,7 @@ fun PlaybackSettingsScreen(onBack: () -> Unit) {
                 LiquidGlassDivider()
                 Spacer(Modifier.height(14.dp))
 
-                SettingGroupTitle("控制栏自动隐藏")
+                SettingGroupTitle(s.controlsAutoHide)
                 ChipRow(
                     options = listOf(2, 3, 4, 5, 8, 10),
                     selected = autoHideSec,
@@ -157,37 +159,37 @@ fun PlaybackSettingsScreen(onBack: () -> Unit) {
 
             // Gestures & Playback Toggles Grouped Card
             LiquidGlassCard(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {
-                SwitchRow("启用三分区双击（左退 / 中暂停 / 右进）", doubleTap) {
+                SwitchRow(s.toggleTripleTap, doubleTap) {
                     doubleTap = it
                     prefs.doubleTapSeek = it
                 }
                 LiquidGlassDivider()
-                SwitchRow("左侧长按倒退（右侧长按加速）", leftRewind) {
+                SwitchRow(s.toggleLeftRewind, leftRewind) {
                     leftRewind = it
                     prefs.leftLongPressRewind = it
                 }
                 LiquidGlassDivider()
-                SwitchRow("记住上次播放倍速", rememberSpeed) {
+                SwitchRow(s.toggleRememberSpeed, rememberSpeed) {
                     rememberSpeed = it
                     prefs.rememberSpeed = it
                 }
                 LiquidGlassDivider()
-                SwitchRow("分集播完自动连播下一集", continuousNext) {
+                SwitchRow(s.toggleContinuousNext, continuousNext) {
                     continuousNext = it
                     prefs.continuousPlayNextPart = it
                 }
                 LiquidGlassDivider()
-                SwitchRow("进度条右侧显示剩余时长", showRemaining) {
+                SwitchRow(s.toggleShowRemaining, showRemaining) {
                     showRemaining = it
                     prefs.showRemainingTime = it
                 }
                 LiquidGlassDivider()
-                SwitchRow("打开播放器时优先横屏", startLandscape) {
+                SwitchRow(s.toggleStartLandscape, startLandscape) {
                     startLandscape = it
                     prefs.startLandscape = it
                 }
                 LiquidGlassDivider()
-                SwitchRow("有进度时自动续播", resumeOnOpen) {
+                SwitchRow(s.toggleResumeOnOpen, resumeOnOpen) {
                     resumeOnOpen = it
                     prefs.resumeOnOpen = it
                 }
@@ -196,7 +198,7 @@ fun PlaybackSettingsScreen(onBack: () -> Unit) {
             // Hints Card
             LiquidGlassCard(contentPadding = PaddingValues(14.dp)) {
                 Text(
-                    "提示：左侧上下滑动调节亮度，音量请使用手机物理音量键调节（防止误触）；左右滑动快进/快退，双指缩放画面。",
+                    s.playbackGestureHint,
                     color = PwMuted,
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -218,9 +220,9 @@ fun PlaybackSettingsScreen(onBack: () -> Unit) {
                 LiquidGlassBackButton(onClick = onBack)
                 Spacer(Modifier.width(12.dp))
                 Column {
-                    Text("播放设置", style = MaterialTheme.typography.titleLarge)
+                    Text(s.playbackSettings, style = MaterialTheme.typography.titleLarge)
                     Text(
-                        "对齐 VidHub / MX Player / Emby",
+                        s.playbackAlignedHint,
                         color = PwMuted,
                         style = MaterialTheme.typography.bodySmall
                     )

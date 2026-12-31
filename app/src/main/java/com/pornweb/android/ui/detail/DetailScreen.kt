@@ -69,6 +69,7 @@ import com.pornweb.android.data.MediaItem
 import com.pornweb.android.ui.components.AccessExpiredErrorPanel
 import com.pornweb.android.ui.components.AccessRenewDialog
 import com.pornweb.android.ui.components.UsdtRenewDialog
+import com.pornweb.android.ui.i18n.LocalAppStrings
 import com.pornweb.android.ui.theme.LiquidGlassBackButton
 import com.pornweb.android.ui.theme.LiquidGlassBadge
 import com.pornweb.android.ui.theme.LiquidGlassButton
@@ -97,6 +98,7 @@ fun DetailScreen(
 ) {
     val app = LocalContext.current.applicationContext as PornWebApp
     val c = app.container
+    val s = LocalAppStrings.current
     var item by remember { mutableStateOf<MediaItem?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var part by remember { mutableIntStateOf(0) }
@@ -370,7 +372,7 @@ fun DetailScreen(
                                         LiquidGlassBadge(text = it.toString())
                                     }
                                     media.category?.let {
-                                        LiquidGlassBadge(text = if (it == "tvshow") "剧集" else "影片")
+                                        LiquidGlassBadge(text = if (it == "tvshow") s.tvShow else s.movie)
                                     }
                                 }
                             }
@@ -401,7 +403,7 @@ fun DetailScreen(
                                     )
                                     Spacer(Modifier.width(6.dp))
                                     Text(
-                                        if (canResume) "继续播放 · ${formatTime(progress)}" else "立即播放",
+                                        if (canResume) s.resumePlayAt(formatTime(progress)) else s.playNow,
                                         color = MaterialTheme.colorScheme.onPrimary,
                                         style = MaterialTheme.typography.labelLarge
                                     )
@@ -423,7 +425,7 @@ fun DetailScreen(
                                                 modifier = Modifier.size(18.dp)
                                             )
                                             Spacer(Modifier.width(6.dp))
-                                            Text("从头播放", color = PwOnBg, style = MaterialTheme.typography.labelLarge)
+                                            Text(s.playFromStart, color = PwOnBg, style = MaterialTheme.typography.labelLarge)
                                         }
                                     }
                                     LiquidGlassSecondaryButton(
@@ -431,7 +433,7 @@ fun DetailScreen(
                                             try {
                                                 c.openExternalPlayer(context, media.mediaId(), part, media.displayTitle())
                                             } catch (_: ActivityNotFoundException) {
-                                                snackMsg = "没有可用的外部播放器"
+                                                snackMsg = s.noExternalPlayer
                                             }
                                         },
                                         height = 44.dp,
@@ -444,7 +446,7 @@ fun DetailScreen(
                                             modifier = Modifier.size(18.dp)
                                         )
                                         Spacer(Modifier.width(6.dp))
-                                        Text("外部播放器", color = PwOnBg, style = MaterialTheme.typography.labelLarge)
+                                        Text(s.externalPlayer, color = PwOnBg, style = MaterialTheme.typography.labelLarge)
                                     }
                                 }
                                 if (snackMsg != null) {
@@ -461,7 +463,7 @@ fun DetailScreen(
                             if (extras.size > 1) {
                                 LiquidGlassCard(modifier = Modifier.padding(horizontal = 16.dp)) {
                                     Text(
-                                        "分集选择",
+                                        s.episodes,
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.SemiBold
                                     )
@@ -474,7 +476,7 @@ fun DetailScreen(
                                     ) {
                                         extras.forEachIndexed { i, extra ->
                                             LiquidGlassPillChip(
-                                                label = extra.label ?: "第${i + 1}部",
+                                                label = extra.label ?: s.episodeN(i + 1),
                                                 selected = part == i,
                                                 onClick = { part = i }
                                             )
@@ -506,7 +508,7 @@ fun DetailScreen(
                                     }
                                     if (!media.director.isNullOrBlank()) {
                                         Text(
-                                            "导演 · ${media.director}",
+                                            s.directorPrefix(media.director),
                                             color = PwMuted,
                                             style = MaterialTheme.typography.bodySmall
                                         )
@@ -514,7 +516,7 @@ fun DetailScreen(
                                     }
                                     if (!media.plot.isNullOrBlank()) {
                                         Text(
-                                            "简介",
+                                            s.synopsis,
                                             style = MaterialTheme.typography.titleMedium,
                                             color = PwOnBg
                                         )
@@ -533,7 +535,7 @@ fun DetailScreen(
                             if (cast.isNotEmpty()) {
                                 Column {
                                     Text(
-                                        "演职员",
+                                        s.cast,
                                         style = MaterialTheme.typography.titleLarge,
                                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                                     )

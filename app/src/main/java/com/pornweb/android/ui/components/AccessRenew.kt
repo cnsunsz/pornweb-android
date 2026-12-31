@@ -39,6 +39,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.pornweb.android.PornWebApp
 import com.pornweb.android.data.User
+import com.pornweb.android.ui.i18n.LocalAppStrings
 import com.pornweb.android.ui.theme.LiquidGlassButton
 import com.pornweb.android.ui.theme.LiquidGlassCard
 import com.pornweb.android.ui.theme.LiquidGlassDialog
@@ -62,17 +63,18 @@ fun AccessStatusBanner(
     val soon = user.accessExpiringSoon()
     if (!expired && !soon) return
 
+    val s = LocalAppStrings.current
     val glow = if (expired) PwDanger else PwWarning
     val title = if (expired) {
-        "授权已过期"
+        s.accessExpiredBannerTitle
     } else {
         val days = user.accessDaysLeft ?: 0
-        "授权即将到期（剩余 $days 天）"
+        s.accessSoonBannerTitle(days)
     }
     val subtitle = if (expired) {
-        "媒体无法播放，请使用新的授权码或在线续期"
+        s.accessExpiredBannerSub
     } else {
-        "建议尽快续期，以免影响正常观看"
+        s.accessSoonBannerSub
     }
 
     LiquidGlassCard(
@@ -119,7 +121,7 @@ fun AccessStatusBanner(
                 modifier = Modifier.weight(1f)
             ) {
                 Text(
-                    "授权码续期",
+                    s.renewByCodeBtn,
                     color = MaterialTheme.colorScheme.onPrimary,
                     style = MaterialTheme.typography.labelLarge
                 )
@@ -132,7 +134,7 @@ fun AccessStatusBanner(
                     modifier = Modifier.weight(1f)
                 ) {
                     Text(
-                        "在线续费",
+                        s.onlineRenewBtn,
                         color = PwOnBg,
                         style = MaterialTheme.typography.labelLarge
                     )
@@ -252,6 +254,7 @@ fun AccessRenewDialog(
     val app = LocalContext.current.applicationContext as PornWebApp
     val c = app.container
     val context = LocalContext.current
+    val s = LocalAppStrings.current
     val scope = rememberCoroutineScope()
     var code by remember { mutableStateOf("") }
     var visible by remember { mutableStateOf(false) }
@@ -261,7 +264,7 @@ fun AccessRenewDialog(
     fun submit() {
         val normalized = c.normalizeInviteCode(code)
         if (normalized.isBlank()) {
-            error = "请输入授权码"
+            error = s.enterInviteCode
             return
         }
         scope.launch {
@@ -269,7 +272,7 @@ fun AccessRenewDialog(
             error = null
             try {
                 val resp = c.activateAccess(normalized)
-                val msg = resp.message?.takeIf { it.isNotBlank() } ?: "续期成功"
+                val msg = resp.message?.takeIf { it.isNotBlank() } ?: s.renewSuccessToast
                 Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                 onActivated()
                 onDismiss()
@@ -283,10 +286,10 @@ fun AccessRenewDialog(
 
     LiquidGlassDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = "授权续期",
+        title = s.renewDialogTitle,
         content = {
             Text(
-                "输入管理员发放的授权码以续期访问权限",
+                s.renewDialogHint,
                 color = PwMuted,
                 style = MaterialTheme.typography.bodySmall
             )
@@ -294,14 +297,14 @@ fun AccessRenewDialog(
             LiquidGlassTextField(
                 value = code,
                 onValueChange = { code = it },
-                label = "授权码",
+                label = s.inviteCodeLabel,
                 enabled = !busy,
                 visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
                 trailingIcon = {
                     IconButton(onClick = { visible = !visible }) {
                         Icon(
                             imageVector = if (visible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                            contentDescription = if (visible) "隐藏授权码" else "显示授权码",
+                            contentDescription = null,
                             tint = PwMuted
                         )
                     }
@@ -309,7 +312,7 @@ fun AccessRenewDialog(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
             )
             Text(
-                "无连字符大小写均可",
+                s.inviteCodeFormatHint,
                 color = PwMuted,
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(top = 5.dp, start = 4.dp)
@@ -331,10 +334,10 @@ fun AccessRenewDialog(
                         onUsdtRenew()
                     },
                     enabled = !busy
-                ) { Text("在线续费", color = PwMuted) }
+                ) { Text(s.onlineRenewBtn, color = PwMuted) }
             }
             TextButton(onClick = onDismiss, enabled = !busy) {
-                Text("取消", color = PwMuted)
+                Text(s.cancel, color = PwMuted)
             }
             LiquidGlassButton(
                 onClick = { submit() },
@@ -350,7 +353,7 @@ fun AccessRenewDialog(
                     )
                 } else {
                     Text(
-                        "续期",
+                        s.renewSubmitBtn,
                         color = MaterialTheme.colorScheme.onPrimary,
                         style = MaterialTheme.typography.labelLarge
                     )
@@ -368,6 +371,7 @@ fun AccessExpiredErrorPanel(
     onUsdtRenew: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val s = LocalAppStrings.current
     LiquidGlassCard(
         modifier = modifier
             .fillMaxWidth()
@@ -397,7 +401,7 @@ fun AccessExpiredErrorPanel(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    "使用授权码续期",
+                    s.renewByCodeBtn,
                     color = MaterialTheme.colorScheme.onPrimary,
                     style = MaterialTheme.typography.labelLarge
                 )
@@ -409,7 +413,7 @@ fun AccessExpiredErrorPanel(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        "在线续费",
+                        s.onlineRenewBtn,
                         color = PwOnBg,
                         style = MaterialTheme.typography.labelLarge
                     )

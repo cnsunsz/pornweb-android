@@ -18,8 +18,10 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,6 +41,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.pornweb.android.PornWebApp
+import com.pornweb.android.data.AppLanguage
 import com.pornweb.android.data.AppUpdateInfo
 import com.pornweb.android.data.UpdateCheckResult
 import com.pornweb.android.ui.actors.ActorMediaScreen
@@ -49,6 +52,8 @@ import com.pornweb.android.ui.components.UsdtRenewDialog
 import com.pornweb.android.ui.connect.ServerConnectScreen
 import com.pornweb.android.ui.detail.DetailScreen
 import com.pornweb.android.ui.home.HomeScreen
+import com.pornweb.android.ui.i18n.LocalAppStrings
+import com.pornweb.android.ui.i18n.stringsFor
 import com.pornweb.android.ui.library.LibraryScreen
 import com.pornweb.android.ui.login.LoginScreen
 import com.pornweb.android.ui.player.PlayerScreen
@@ -64,17 +69,34 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
-private val primaryTabs = listOf(
-    LiquidNavTab("home", "首页", Icons.Outlined.Home, Icons.Filled.Home),
-    LiquidNavTab("library", "媒体库", Icons.Outlined.GridView, Icons.Filled.GridView),
-    LiquidNavTab("actors", "演员", Icons.Outlined.People, Icons.Filled.People),
-    LiquidNavTab("settings", "我的", Icons.Outlined.Person, Icons.Filled.Person)
-)
-
 @Composable
 fun PornWebRoot() {
     val app = LocalContext.current.applicationContext as PornWebApp
     val c = app.container
+    val selectedLang by c.languageStore.languageFlow.collectAsState()
+    val effectiveLang = remember(selectedLang) {
+        if (selectedLang == AppLanguage.SYSTEM) AppLanguage.resolveSystemLocale() else selectedLang
+    }
+    val strings = remember(effectiveLang) { stringsFor(effectiveLang) }
+    val primaryTabs = remember(strings) {
+        listOf(
+            LiquidNavTab("home", strings.tabHome, Icons.Outlined.Home, Icons.Filled.Home),
+            LiquidNavTab("library", strings.tabLibrary, Icons.Outlined.GridView, Icons.Filled.GridView),
+            LiquidNavTab("actors", strings.tabActors, Icons.Outlined.People, Icons.Filled.People),
+            LiquidNavTab("settings", strings.tabMe, Icons.Outlined.Person, Icons.Filled.Person)
+        )
+    }
+
+    CompositionLocalProvider(LocalAppStrings provides strings) {
+        PornWebRootContent(c = c, primaryTabs = primaryTabs)
+    }
+}
+
+@Composable
+private fun PornWebRootContent(
+    c: com.pornweb.android.data.AppContainer,
+    primaryTabs: List<LiquidNavTab>
+) {
     val start = when {
         !c.serverStore.connected -> "connect"
         !c.tokenStore.hasToken() -> "login"

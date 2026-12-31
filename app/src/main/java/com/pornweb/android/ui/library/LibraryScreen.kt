@@ -51,6 +51,7 @@ import com.pornweb.android.data.FolderItem
 import com.pornweb.android.data.LibraryItem
 import com.pornweb.android.data.MediaItem
 import com.pornweb.android.ui.components.PosterGridCard
+import com.pornweb.android.ui.i18n.LocalAppStrings
 import com.pornweb.android.ui.theme.LiquidDockBottomPadding
 import com.pornweb.android.ui.theme.LiquidGlassBadge
 import com.pornweb.android.ui.theme.LiquidGlassCard
@@ -69,18 +70,20 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
-private val librarySortOptions = listOf(
-    "newest" to "最新",
-    "title" to "标题",
-    "rating" to "评分",
-    "year" to "年份"
-)
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryScreen(initialFolder: String?, onOpenMedia: (Long) -> Unit) {
     val app = LocalContext.current.applicationContext as PornWebApp
     val c = app.container
+    val s = LocalAppStrings.current
+    val librarySortOptions = remember(s) {
+        listOf(
+            "newest" to s.sortNewest,
+            "title" to s.sortTitle,
+            "rating" to s.sortRating,
+            "year" to s.sortYear
+        )
+    }
     var items by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     var total by remember { mutableIntStateOf(0) }
     var page by remember { mutableIntStateOf(1) }
@@ -193,12 +196,12 @@ fun LibraryScreen(initialFolder: String?, onOpenMedia: (Long) -> Unit) {
         if (shouldLoadMore) fetch(false)
     }
 
-    val genreOptions = remember(genres) {
-        listOf("" to "全部类型") + genres.map { it to it }
+    val genreOptions = remember(genres, s) {
+        listOf("" to s.allGenres) + genres.map { it to it }
     }
-    val folderOptions = remember(libraries, folders) {
+    val folderOptions = remember(libraries, folders, s) {
         buildList {
-            add("" to "全部目录")
+            add("" to s.allFolders)
             libraries.forEach { lib ->
                 val p = lib.path.orEmpty()
                 if (p.isNotBlank()) add(p to lib.displayName())
@@ -211,8 +214,8 @@ fun LibraryScreen(initialFolder: String?, onOpenMedia: (Long) -> Unit) {
             }
         }
     }
-    val folderLabel = remember(folder, folderOptions) {
-        if (folder.isBlank()) "目录"
+    val folderLabel = remember(folder, folderOptions, s) {
+        if (folder.isBlank()) s.folder
         else folderOptions.firstOrNull { it.first == folder }?.second
             ?: folder.substringAfterLast('/').ifBlank { folder }
     }
@@ -270,7 +273,7 @@ fun LibraryScreen(initialFolder: String?, onOpenMedia: (Long) -> Unit) {
                 if (items.isEmpty() && !loading && !refreshing && error == null) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         LiquidGlassCard(modifier = Modifier.padding(top = 12.dp)) {
-                            Text("没有符合条件的媒体内容", color = PwMuted, style = MaterialTheme.typography.bodyMedium)
+                            Text(s.noMatchingMedia, color = PwMuted, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
@@ -311,9 +314,9 @@ fun LibraryScreen(initialFolder: String?, onOpenMedia: (Long) -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("媒体库", style = MaterialTheme.typography.headlineMedium)
+                    Text(s.tabLibrary, style = MaterialTheme.typography.headlineMedium)
                     if (total > 0) {
-                        LiquidGlassBadge(text = "$total 部", accent = PwAccent)
+                        LiquidGlassBadge(text = s.countItems(total), accent = PwAccent)
                     }
                 }
                 Spacer(Modifier.height(10.dp))
@@ -334,7 +337,7 @@ fun LibraryScreen(initialFolder: String?, onOpenMedia: (Long) -> Unit) {
                 ) {
                     Box {
                         LiquidGlassPillChip(
-                            label = genre.ifBlank { "类型" },
+                            label = genre.ifBlank { s.genre },
                             selected = genre.isNotBlank(),
                             leadingIcon = Icons.Outlined.Category,
                             showDropdownArrow = true,
@@ -366,7 +369,7 @@ fun LibraryScreen(initialFolder: String?, onOpenMedia: (Long) -> Unit) {
                     }
                     if (genre.isNotBlank() || folder.isNotBlank()) {
                         LiquidGlassPillChip(
-                            label = "重置",
+                            label = s.reset,
                             selected = false,
                             leadingIcon = Icons.Rounded.Close,
                             onClick = {

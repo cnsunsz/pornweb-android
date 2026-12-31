@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.pornweb.android.PornWebApp
 import com.pornweb.android.data.ServerStore
 import com.pornweb.android.ui.components.BrandLogo
+import com.pornweb.android.ui.i18n.LocalAppStrings
 import com.pornweb.android.ui.theme.LiquidGlassBadge
 import com.pornweb.android.ui.theme.LiquidGlassButton
 import com.pornweb.android.ui.theme.PwAccent
@@ -49,6 +50,7 @@ import kotlinx.coroutines.launch
 fun ServerConnectScreen(onConnected: () -> Unit) {
     val app = LocalContext.current.applicationContext as PornWebApp
     val container = app.container
+    val s = LocalAppStrings.current
     var message by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -140,7 +142,7 @@ fun ServerConnectScreen(onConnected: () -> Unit) {
             ) {
                 BrandLogo(size = 38.dp, breathe = true)
                 Text(
-                    "连接媒体服务器",
+                    s.connectServerSubtitle,
                     style = MaterialTheme.typography.titleMedium,
                     color = PwMuted,
                     modifier = Modifier.padding(top = 14.dp)
@@ -166,7 +168,7 @@ fun ServerConnectScreen(onConnected: () -> Unit) {
                         )
                     } else {
                         Text(
-                            "连接服务器",
+                            s.connectServerBtn,
                             color = MaterialTheme.colorScheme.onPrimary,
                             style = MaterialTheme.typography.labelLarge
                         )

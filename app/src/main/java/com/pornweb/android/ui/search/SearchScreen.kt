@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import com.pornweb.android.PornWebApp
 import com.pornweb.android.data.MediaItem
 import com.pornweb.android.ui.components.PosterGridCard
+import com.pornweb.android.ui.i18n.LocalAppStrings
 import com.pornweb.android.ui.theme.LiquidDockBottomPadding
 import com.pornweb.android.ui.theme.LiquidGlassBadge
 import com.pornweb.android.ui.theme.LiquidGlassCard
@@ -63,6 +64,7 @@ import kotlinx.coroutines.delay
 fun SearchScreen(onOpenMedia: (Long) -> Unit) {
     val app = LocalContext.current.applicationContext as PornWebApp
     val c = app.container
+    val s = LocalAppStrings.current
     var query by remember { mutableStateOf("") }
     var items by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
@@ -154,10 +156,10 @@ fun SearchScreen(onOpenMedia: (Long) -> Unit) {
                                 )
                             }
                             Spacer(Modifier.height(14.dp))
-                            Text("探索媒体库", style = MaterialTheme.typography.titleLarge, color = PwOnBg)
+                            Text(s.exploreLibraryTitle, style = MaterialTheme.typography.titleLarge, color = PwOnBg)
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                "输入影片标题、关键字或演员姓名即时检索",
+                                s.exploreLibrarySubtitle,
                                 color = PwMuted,
                                 style = MaterialTheme.typography.bodySmall
                             )
@@ -170,7 +172,7 @@ fun SearchScreen(onOpenMedia: (Long) -> Unit) {
                         .padding(top = headerHeightDp + 16.dp, start = 16.dp, end = 16.dp)
                 ) {
                     LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
-                        Text("没有匹配的结果", color = PwMuted, style = MaterialTheme.typography.bodyMedium)
+                        Text(s.noSearchResults, color = PwMuted, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
                 else -> LazyVerticalGrid(
@@ -210,16 +212,16 @@ fun SearchScreen(onOpenMedia: (Long) -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("搜索", style = MaterialTheme.typography.headlineMedium)
+                    Text(s.tabSearch, style = MaterialTheme.typography.headlineMedium)
                     if (query.isNotBlank() && items.isNotEmpty()) {
-                        LiquidGlassBadge(text = "${items.size} 条结果", accent = PwAccent)
+                        LiquidGlassBadge(text = s.countResults(items.size), accent = PwAccent)
                     }
                 }
                 Spacer(Modifier.height(10.dp))
                 LiquidGlassSearchBar(
                     query = query,
                     onQueryChange = { query = it },
-                    placeholder = "搜索标题、演员…"
+                    placeholder = s.searchMediaPlaceholder
                 )
             }
         }

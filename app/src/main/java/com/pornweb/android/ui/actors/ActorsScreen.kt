@@ -57,6 +57,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.pornweb.android.PornWebApp
 import com.pornweb.android.data.ActorItem
+import com.pornweb.android.ui.i18n.LocalAppStrings
 import com.pornweb.android.ui.theme.LiquidDockBottomPadding
 import com.pornweb.android.ui.theme.LiquidGlassBadge
 import com.pornweb.android.ui.theme.LiquidGlassCard
@@ -78,6 +79,7 @@ import kotlinx.coroutines.launch
 fun ActorsScreen(onOpenActor: (String) -> Unit) {
     val app = LocalContext.current.applicationContext as PornWebApp
     val c = app.container
+    val s = LocalAppStrings.current
     var query by remember { mutableStateOf("") }
     var items by remember { mutableStateOf<List<ActorItem>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
@@ -161,7 +163,7 @@ fun ActorsScreen(onOpenActor: (String) -> Unit) {
                     ) {
                         LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
                             Text(
-                                if (query.isBlank()) "暂无演员" else "没有匹配的演员",
+                                if (query.isBlank()) s.noActors else s.noMatchingActors,
                                 color = PwMuted,
                                 style = MaterialTheme.typography.bodyMedium
                             )
@@ -210,16 +212,16 @@ fun ActorsScreen(onOpenActor: (String) -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("演员", style = MaterialTheme.typography.headlineMedium)
+                    Text(s.tabActors, style = MaterialTheme.typography.headlineMedium)
                     if (items.isNotEmpty()) {
-                        LiquidGlassBadge(text = "${items.size} 位", accent = PwAccent)
+                        LiquidGlassBadge(text = s.countActors(items.size), accent = PwAccent)
                     }
                 }
                 Spacer(Modifier.height(10.dp))
                 LiquidGlassSearchBar(
                     query = query,
                     onQueryChange = { query = it },
-                    placeholder = "搜索演员…"
+                    placeholder = s.searchActorsPlaceholder
                 )
             }
         }
@@ -236,6 +238,7 @@ fun ActorPosterCard(
     val app = LocalContext.current.applicationContext as PornWebApp
     val loader = app.container.imageLoader
     val context = LocalContext.current
+    val s = LocalAppStrings.current
     var loadFailed by remember(imageUrl) { mutableStateOf(false) }
     val showImage = imageUrl.isNotBlank() && !loadFailed
     val shape = RoundedCornerShape(16.dp)
@@ -301,7 +304,7 @@ fun ActorPosterCard(
                     )
             )
             Text(
-                text = "${actor.workCount()} 部",
+                text = s.countItems(actor.workCount()),
                 color = Color.White.copy(alpha = 0.94f),
                 fontSize = 10.sp,
                 fontWeight = FontWeight.SemiBold,

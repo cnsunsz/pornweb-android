@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import com.pornweb.android.PornWebApp
 import com.pornweb.android.data.MediaItem
 import com.pornweb.android.ui.components.PosterGridCard
+import com.pornweb.android.ui.i18n.LocalAppStrings
 import com.pornweb.android.ui.theme.LiquidGlassBackButton
 import com.pornweb.android.ui.theme.LiquidGlassBadge
 import com.pornweb.android.ui.theme.LiquidGlassCard
@@ -51,13 +52,6 @@ import com.pornweb.android.ui.theme.PwMuted
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 
-private val actorSortOptions = listOf(
-    "newest" to "最新",
-    "title" to "标题",
-    "rating" to "评分",
-    "year" to "年份"
-)
-
 @Composable
 fun ActorMediaScreen(
     name: String,
@@ -66,6 +60,15 @@ fun ActorMediaScreen(
 ) {
     val app = LocalContext.current.applicationContext as PornWebApp
     val c = app.container
+    val s = LocalAppStrings.current
+    val actorSortOptions = remember(s) {
+        listOf(
+            "newest" to s.sortNewest,
+            "title" to s.sortTitle,
+            "rating" to s.sortRating,
+            "year" to s.sortYear
+        )
+    }
     var items by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     var total by remember { mutableIntStateOf(0) }
     var page by remember { mutableIntStateOf(1) }
@@ -148,7 +151,7 @@ fun ActorMediaScreen(
                             .padding(top = headerHeightDp + 16.dp, start = 16.dp, end = 16.dp)
                     ) {
                         LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
-                            Text("没有作品", color = PwMuted, style = MaterialTheme.typography.bodyMedium)
+                            Text(s.noWorks, color = PwMuted, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
@@ -212,7 +215,7 @@ fun ActorMediaScreen(
                     )
                     if (total > 0) {
                         Spacer(Modifier.width(8.dp))
-                        LiquidGlassBadge(text = "$total 部", accent = PwAccent)
+                        LiquidGlassBadge(text = s.countItems(total), accent = PwAccent)
                     }
                 }
                 Spacer(Modifier.height(10.dp))

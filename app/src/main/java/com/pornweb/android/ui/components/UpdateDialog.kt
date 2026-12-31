@@ -1,7 +1,9 @@
 package com.pornweb.android.ui.components
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,7 +25,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.InstallMobile
 import androidx.compose.material.icons.rounded.OpenInBrowser
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -31,6 +35,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,10 +53,15 @@ import androidx.compose.ui.unit.sp
 import com.pornweb.android.BuildConfig
 import com.pornweb.android.PornWebApp
 import com.pornweb.android.data.AppUpdateInfo
+import com.pornweb.android.data.UpdateCheckResult
+import com.pornweb.android.ui.i18n.LocalAppStrings
 import com.pornweb.android.ui.theme.LiquidGlassBadge
 import com.pornweb.android.ui.theme.LiquidGlassButton
 import com.pornweb.android.ui.theme.LiquidGlassDialog
+import com.pornweb.android.ui.theme.LiquidGlassDivider
 import com.pornweb.android.ui.theme.LiquidGlassSecondaryButton
+import com.pornweb.android.ui.theme.LiquidGlassSegmentedControl
+import com.pornweb.android.ui.theme.LiquidGlassSwitch
 import com.pornweb.android.ui.theme.PwAccent
 import com.pornweb.android.ui.theme.PwAccentGlow
 import com.pornweb.android.ui.theme.PwDanger
@@ -62,6 +72,232 @@ import java.io.File
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
+/**
+ * Update Options dialog in Profile/Settings:
+ * Auto-check toggle, Wi-Fi-only toggle, check frequency selector, ignored-version reset, and manual check CTA.
+ */
+@Composable
+fun UpdateOptionsDialog(
+    onDismiss: () -> Unit,
+    onUpdateFound: (AppUpdateInfo) -> Unit
+) {
+    val context = LocalContext.current
+    val app = context.applicationContext as PornWebApp
+    val updater = app.container.appUpdater
+    val s = LocalAppStrings.current
+    val scope = rememberCoroutineScope()
+
+    var autoCheck by remember { mutableStateOf(updater.autoCheckEnabled) }
+    var wifiOnly by remember { mutableStateOf(updater.wifiOnlyAutoCheck) }
+    var intervalHours by remember { mutableIntStateOf(updater.checkIntervalHours) }
+    var ignoredVer by remember { mutableStateOf(updater.ignoredVersion) }
+    var lastChecked by remember { mutableStateOf(updater.formattedLastChecked()) }
+    var checking by remember { mutableStateOf(false) }
+
+    val intervalOptions = listOf(
+        0 to s.updateIntervalEveryLaunch,
+        4 to s.updateInterval4h,
+        24 to s.updateInterval24h
+    )
+
+    LiquidGlassDialog(
+        onDismissRequest = { if (!checking) onDismiss() },
+        title = s.updateOptionsTitle,
+        content = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                LiquidGlassBadge(
+                    text = "v${BuildConfig.VERSION_NAME}",
+                    accent = PwAccentGlow,
+                    leadingIcon = Icons.Rounded.SystemUpdate
+                )
+                Text(
+                    text = lastChecked?.let { s.updateLastCheckedPrefix(it) } ?: s.updateNeverChecked,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = PwMuted
+                )
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            // Auto-check toggle
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable {
+                        autoCheck = !autoCheck
+                        updater.autoCheckEnabled = autoCheck
+                    }
+                    .padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 10.dp)
+                ) {
+                    Text(s.updateAutoCheckToggle, style = MaterialTheme.typography.titleMedium, color = PwOnBg)
+                    Text(s.updateAutoCheckDesc, style = MaterialTheme.typography.bodySmall, color = PwMuted)
+                }
+                LiquidGlassSwitch(
+                    checked = autoCheck,
+                    onCheckedChange = {
+                        autoCheck = it
+                        updater.autoCheckEnabled = it
+                    }
+                )
+            }
+
+            LiquidGlassDivider(modifier = Modifier.padding(vertical = 6.dp))
+
+            // Wi-Fi only toggle
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(enabled = autoCheck) {
+                        wifiOnly = !wifiOnly
+                        updater.wifiOnlyAutoCheck = wifiOnly
+                    }
+                    .padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 10.dp)
+                ) {
+                    Text(
+                        s.updateWifiOnlyToggle,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = if (autoCheck) PwOnBg else PwMuted
+                    )
+                    Text(s.updateWifiOnlyDesc, style = MaterialTheme.typography.bodySmall, color = PwMuted)
+                }
+                LiquidGlassSwitch(
+                    checked = wifiOnly,
+                    onCheckedChange = {
+                        wifiOnly = it
+                        updater.wifiOnlyAutoCheck = it
+                    }
+                )
+            }
+
+            Spacer(Modifier.height(10.dp))
+            Text(
+                s.updateIntervalLabel,
+                style = MaterialTheme.typography.bodySmall,
+                color = PwMuted,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+            LiquidGlassSegmentedControl(
+                options = intervalOptions,
+                selected = if (intervalHours in listOf(0, 4, 24)) intervalHours else 4,
+                onSelect = {
+                    intervalHours = it
+                    updater.checkIntervalHours = it
+                },
+                enabled = autoCheck
+            )
+
+            if (ignoredVer.isNotBlank()) {
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = s.updateIgnoredNotice(ignoredVer),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = PwMuted
+                    )
+                    TextButton(
+                        onClick = {
+                            updater.clearIgnoredVersion()
+                            ignoredVer = ""
+                        }
+                    ) {
+                        Text(s.updateClearIgnored, color = PwAccentGlow, fontSize = 12.sp)
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            LiquidGlassButton(
+                onClick = {
+                    if (checking) return@LiquidGlassButton
+                    scope.launch {
+                        checking = true
+                        try {
+                            when (val res = updater.checkLatest(force = true)) {
+                                is UpdateCheckResult.Available -> {
+                                    lastChecked = updater.formattedLastChecked()
+                                    onDismiss()
+                                    onUpdateFound(res.info)
+                                }
+                                is UpdateCheckResult.UpToDate -> {
+                                    lastChecked = updater.formattedLastChecked()
+                                    Toast.makeText(
+                                        context,
+                                        s.updateUpToDateToast(BuildConfig.VERSION_NAME),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                                is UpdateCheckResult.Error -> {
+                                    Toast.makeText(context, res.message, Toast.LENGTH_SHORT).show()
+                                }
+                                is UpdateCheckResult.Skipped -> Unit
+                            }
+                        } finally {
+                            checking = false
+                        }
+                    }
+                },
+                enabled = !checking,
+                height = 46.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                if (checking) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        s.updateCheckingNow,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(19.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        s.updateCheckNow,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+            }
+        },
+        actions = {
+            TextButton(onClick = onDismiss, enabled = !checking) {
+                Text(s.close, color = PwMuted)
+            }
+        }
+    )
+}
+
 @Composable
 fun AppUpdateDialog(
     info: AppUpdateInfo,
@@ -71,6 +307,7 @@ fun AppUpdateDialog(
     val context = LocalContext.current
     val app = context.applicationContext as PornWebApp
     val updater = app.container.appUpdater
+    val s = LocalAppStrings.current
     val scope = rememberCoroutineScope()
 
     var downloadedFile by remember(info.version) {
@@ -102,7 +339,7 @@ fun AppUpdateDialog(
                 downloadedFile = file
                 updater.installApk(context, file)
             }.onFailure { err ->
-                errorMsg = err.localizedMessage ?: "下载失败，请尝试浏览器下载"
+                errorMsg = err.localizedMessage ?: "Download failed"
             }
         }
     }
@@ -115,7 +352,7 @@ fun AppUpdateDialog(
 
     LiquidGlassDialog(
         onDismissRequest = { if (!downloading) onDismiss() },
-        title = "发现新版本",
+        title = s.updateFoundDialogTitle,
         content = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -133,7 +370,6 @@ fun AppUpdateDialog(
 
             Spacer(Modifier.height(12.dp))
 
-            // Release notes frosted inner box
             val boxShape = RoundedCornerShape(16.dp)
             Column(
                 modifier = Modifier
@@ -162,9 +398,9 @@ fun AppUpdateDialog(
                 ) {
                     Text(
                         text = if (totalBytes > 0L) {
-                            "下载中 ${formatApkSize(downloadedBytes)} / ${formatApkSize(totalBytes)}"
+                            s.updateDownloadingProgress(formatApkSize(downloadedBytes), formatApkSize(totalBytes))
                         } else {
-                            "下载中 ${formatApkSize(downloadedBytes)}…"
+                            s.updateDownloadingUnknown(formatApkSize(downloadedBytes))
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = PwAccentGlow,
@@ -202,7 +438,7 @@ fun AppUpdateDialog(
             } else if (downloadedFile != null) {
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    text = "安装包已就绪，点击下方按钮立即覆盖安装（保留登录状态）",
+                    text = s.updateReadyToInstallHint,
                     style = MaterialTheme.typography.bodySmall,
                     color = PwSuccess
                 )
@@ -219,7 +455,6 @@ fun AppUpdateDialog(
 
             Spacer(Modifier.height(14.dp))
 
-            // Primary action: Download or Install
             val readyFile = downloadedFile
             if (readyFile != null && !downloading) {
                 LiquidGlassButton(
@@ -235,7 +470,7 @@ fun AppUpdateDialog(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        "立即安装 v${info.version}",
+                        s.updateInstallNow(info.version),
                         color = MaterialTheme.colorScheme.onPrimary,
                         style = MaterialTheme.typography.labelLarge
                     )
@@ -255,7 +490,7 @@ fun AppUpdateDialog(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        if (downloading) "正在下载…" else "立即下载更新",
+                        if (downloading) s.updateDownloadingBtn else s.updateDownloadNow,
                         color = MaterialTheme.colorScheme.onPrimary,
                         style = MaterialTheme.typography.labelLarge
                     )
@@ -279,7 +514,7 @@ fun AppUpdateDialog(
                     modifier = Modifier.size(17.dp)
                 )
                 Spacer(Modifier.width(6.dp))
-                Text("浏览器打开下载", color = PwOnBg, style = MaterialTheme.typography.labelLarge)
+                Text(s.updateOpenInBrowser, color = PwOnBg, style = MaterialTheme.typography.labelLarge)
             }
         },
         actions = {
@@ -290,7 +525,7 @@ fun AppUpdateDialog(
                         downloading = false
                     }
                 ) {
-                    Text("取消下载", color = PwDanger)
+                    Text(s.updateCancelDownload, color = PwDanger)
                 }
             } else {
                 if (allowIgnore) {
@@ -300,11 +535,11 @@ fun AppUpdateDialog(
                             onDismiss()
                         }
                     ) {
-                        Text("忽略此版本", color = PwMuted)
+                        Text(s.updateIgnoreVersion, color = PwMuted)
                     }
                 }
                 TextButton(onClick = onDismiss) {
-                    Text("稍后再说", color = PwOnBg)
+                    Text(s.updateLater, color = PwOnBg)
                 }
             }
         }

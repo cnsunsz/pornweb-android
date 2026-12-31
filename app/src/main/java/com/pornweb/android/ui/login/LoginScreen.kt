@@ -51,6 +51,7 @@ import com.pornweb.android.PornWebApp
 import com.pornweb.android.data.LoginRequest
 import com.pornweb.android.data.RegisterRequest
 import com.pornweb.android.ui.components.BrandLogo
+import com.pornweb.android.ui.i18n.LocalAppStrings
 import com.pornweb.android.ui.theme.LiquidGlassButton
 import com.pornweb.android.ui.theme.LiquidGlassSegmentedControl
 import com.pornweb.android.ui.theme.LiquidGlassTextField
@@ -71,6 +72,7 @@ fun LoginScreen(
 ) {
     val app = LocalContext.current.applicationContext as PornWebApp
     val container = app.container
+    val s = LocalAppStrings.current
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
@@ -100,16 +102,16 @@ fun LoginScreen(
 
     fun submit() {
         if (username.isBlank() || password.isBlank()) {
-            error = "请输入用户名和密码"
+            error = s.enterUsernamePassword
             return
         }
         if (registerMode && email.isBlank()) {
-            error = "请输入邮箱"
+            error = s.enterEmail
             return
         }
         val normalizedInvite = container.normalizeInviteCode(inviteCode).takeIf { it.isNotBlank() }
         if (password.length < 6 && registerMode) {
-            error = "密码至少 6 位"
+            error = s.passwordMin6Error
             return
         }
         scope.launch {
@@ -130,7 +132,7 @@ fun LoginScreen(
                 }
                 val token = resp.accessToken
                 if (token.isNullOrBlank()) {
-                    error = "服务器未返回令牌"
+                    error = s.serverNoToken
                 } else {
                     container.tokenStore.token = token
                     container.tokenStore.user = resp.user
@@ -215,7 +217,7 @@ fun LoginScreen(
             ) {
                 BrandLogo(size = 40.dp, breathe = true)
                 Text(
-                    if (registerMode) "创建您的私人媒体账户" else "登录私人媒体库",
+                    if (registerMode) s.registerSubtitle else s.loginSubtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = PwMuted,
                     modifier = Modifier.padding(top = 12.dp)
@@ -224,7 +226,7 @@ fun LoginScreen(
 
                 // Sliding Liquid Glass Login / Register Tab Switcher
                 LiquidGlassSegmentedControl(
-                    options = listOf(false to "登录", true to "注册"),
+                    options = listOf(false to s.loginTab, true to s.registerTab),
                     selected = registerMode,
                     onSelect = { wantRegister ->
                         if (wantRegister != registerMode) onToggleRegister()
@@ -235,7 +237,7 @@ fun LoginScreen(
                 LiquidGlassTextField(
                     value = username,
                     onValueChange = { username = it },
-                    label = "用户名",
+                    label = s.usernameLabel,
                     enabled = !busy
                 )
                 if (registerMode) {
@@ -243,7 +245,7 @@ fun LoginScreen(
                     LiquidGlassTextField(
                         value = email,
                         onValueChange = { email = it },
-                        label = "邮箱",
+                        label = s.emailLabel,
                         enabled = !busy,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
                     )
@@ -251,7 +253,7 @@ fun LoginScreen(
                     LiquidGlassTextField(
                         value = inviteCode,
                         onValueChange = { inviteCode = it },
-                        label = "授权码（可选）",
+                        label = s.inviteCodeOptionalLabel,
                         enabled = !busy,
                         visualTransformation = if (inviteVisible) {
                             VisualTransformation.None
@@ -266,7 +268,7 @@ fun LoginScreen(
                                     } else {
                                         Icons.Filled.Visibility
                                     },
-                                    contentDescription = if (inviteVisible) "隐藏授权码" else "显示授权码",
+                                    contentDescription = null,
                                     tint = PwMuted
                                 )
                             }
@@ -274,7 +276,7 @@ fun LoginScreen(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
                     )
                     Text(
-                        "无码可注册但需付费或填码解锁；有码按天数开通。无连字符大小写均可",
+                        s.inviteCodeHint,
                         style = MaterialTheme.typography.bodySmall,
                         color = PwMuted,
                         modifier = Modifier
@@ -286,7 +288,7 @@ fun LoginScreen(
                 LiquidGlassTextField(
                     value = password,
                     onValueChange = { password = it },
-                    label = "密码",
+                    label = s.passwordLabel,
                     enabled = !busy,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
@@ -306,7 +308,7 @@ fun LoginScreen(
                         )
                     } else {
                         Text(
-                            if (registerMode) "注册并登录" else "登录",
+                            if (registerMode) s.registerAndLoginBtn else s.loginBtn,
                             color = MaterialTheme.colorScheme.onPrimary,
                             style = MaterialTheme.typography.labelLarge
                         )
@@ -314,7 +316,7 @@ fun LoginScreen(
                 }
                 Spacer(Modifier.height(8.dp))
                 TextButton(onClick = onChangeServer, enabled = !busy) {
-                    Text("重新连接服务器", color = PwMuted)
+                    Text(s.reconnectServer, color = PwMuted)
                 }
                 if (error != null) {
                     Text(

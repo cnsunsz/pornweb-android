@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.pornweb.android.PornWebApp
 import com.pornweb.android.data.PaymentPlan
+import com.pornweb.android.ui.i18n.LocalAppStrings
 import com.pornweb.android.ui.theme.LiquidGlassButton
 import com.pornweb.android.ui.theme.LiquidGlassDialog
 import com.pornweb.android.ui.theme.LiquidGlassSecondaryButton
@@ -91,7 +92,8 @@ fun UsdtRenewDialog(
     onDismiss: () -> Unit,
     onPaid: () -> Unit = {}
 ) {
-    var title by remember { mutableStateOf("在线续费") }
+    val s = LocalAppStrings.current
+    var title by remember(s) { mutableStateOf(s.onlineRenewTitle) }
     LiquidGlassDialog(
         onDismissRequest = onDismiss,
         title = title,
@@ -108,7 +110,7 @@ fun UsdtRenewDialog(
         },
         actions = {
             TextButton(onClick = onDismiss) {
-                Text("关闭", color = PwMuted)
+                Text(s.close, color = PwMuted)
             }
         }
     )

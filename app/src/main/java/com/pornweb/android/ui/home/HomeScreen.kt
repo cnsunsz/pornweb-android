@@ -89,6 +89,7 @@ import com.pornweb.android.ui.components.ContinueWatchingCard
 import com.pornweb.android.ui.components.PosterGridCard
 import com.pornweb.android.ui.components.UsdtRenewDialog
 import com.pornweb.android.ui.components.formatMediaDuration
+import com.pornweb.android.ui.i18n.LocalAppStrings
 import com.pornweb.android.ui.theme.LiquidDockBottomPadding
 import com.pornweb.android.ui.theme.LiquidGlassBadge
 import com.pornweb.android.ui.theme.LiquidGlassButton
@@ -122,6 +123,7 @@ fun HomeScreen(
 ) {
     val app = LocalContext.current.applicationContext as PornWebApp
     val c = app.container
+    val s = LocalAppStrings.current
     val user by c.tokenStore.userFlow.collectAsState()
     var continueItems by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     var latest by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
@@ -323,7 +325,7 @@ fun HomeScreen(
                 if (continueItems.isNotEmpty()) {
                     item(key = "continue_watching") {
                         HomeContinueRow(
-                            title = "继续观看",
+                            title = s.continueWatching,
                             items = continueItems,
                             imageOf = { c.resolveImage(it, "fanart") },
                             onOpen = onOpenMedia
@@ -335,8 +337,8 @@ fun HomeScreen(
                 if (libraries.isNotEmpty()) {
                     item {
                         SectionTitle(
-                            title = "媒体库",
-                            badge = "${libraries.size} 个"
+                            title = s.mediaLibraries,
+                            badge = s.countLibraries(libraries.size)
                         )
                     }
                     item(key = "libraries_row") {
@@ -360,14 +362,14 @@ fun HomeScreen(
                 // 4. Emby / Plex Classic 2:3 Portrait Cinema Poster Grid ("最新上传")
                 item {
                     SectionTitle(
-                        title = "最新上传",
-                        badge = if (latest.isNotEmpty()) "${latest.size} 部" else null
+                        title = s.latestAdded,
+                        badge = if (latest.isNotEmpty()) s.countItems(latest.size) else null
                     )
                 }
                 if (latest.isEmpty()) {
                     item {
                         Text(
-                            "媒体库为空，请在网页端添加媒体库并扫描",
+                            s.emptyLibraryHint,
                             color = PwMuted,
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
@@ -451,6 +453,7 @@ private fun HeroSpotlightCarousel(
     val pagerState = rememberPagerState(pageCount = { items.size })
     val app = LocalContext.current.applicationContext as PornWebApp
     val context = LocalContext.current
+    val s = LocalAppStrings.current
 
     // Gentle auto-advance when user isn't manually swiping
     LaunchedEffect(items.size, pagerState.isScrollInProgress) {
@@ -630,7 +633,7 @@ private fun HeroSpotlightCarousel(
                             )
                             Spacer(Modifier.width(4.dp))
                             Text(
-                                text = "立即播放",
+                                text = s.playNow,
                                 color = MaterialTheme.colorScheme.onPrimary,
                                 style = MaterialTheme.typography.labelLarge
                             )
@@ -648,7 +651,7 @@ private fun HeroSpotlightCarousel(
                             )
                             Spacer(Modifier.width(5.dp))
                             Text(
-                                text = "详情",
+                                text = s.details,
                                 color = Color.White.copy(alpha = 0.94f),
                                 style = MaterialTheme.typography.labelLarge
                             )
@@ -695,12 +698,13 @@ private fun HeroSpotlightCarousel(
 @Composable
 private fun HomeUserStatusPill(user: User?, onClick: () -> Unit) {
     if (user == null) return
+    val s = LocalAppStrings.current
     val (label, color) = when {
-        user.isAdmin == true -> "管理员" to PwAccentGlow
-        user.needsAccessRenew() -> "已过期" to PwDanger
-        user.accessExpiringSoon() -> "剩余 ${user.accessDaysLeft ?: 0} 天" to PwWarning
-        user.accessDaysLeft != null -> "会员 ${user.accessDaysLeft} 天" to PwSuccess
-        else -> "永久会员" to PwAccentGlow
+        user.isAdmin == true -> s.roleAdmin to PwAccentGlow
+        user.needsAccessRenew() -> s.statusExpired to PwDanger
+        user.accessExpiringSoon() -> s.statusDaysLeft(user.accessDaysLeft ?: 0) to PwWarning
+        user.accessDaysLeft != null -> s.statusVipDays(user.accessDaysLeft) to PwSuccess
+        else -> s.statusPermanentVip to PwAccentGlow
     }
     LiquidGlassBadge(
         text = label,
@@ -789,6 +793,7 @@ private fun LibraryTile(
     val shape = RoundedCornerShape(18.dp)
     val app = LocalContext.current.applicationContext as PornWebApp
     val context = LocalContext.current
+    val s = LocalAppStrings.current
     var fallbackToPoster by remember(fanartUrl, posterUrl) { mutableStateOf(false) }
     val activeUrl = if (!fallbackToPoster && fanartUrl.isNotBlank()) fanartUrl else posterUrl
     var isPortraitCover by remember(activeUrl) { mutableStateOf(false) }
@@ -865,7 +870,7 @@ private fun LibraryTile(
         )
         // Top-right frosted count pill
         Text(
-            text = "${lib.itemCount()} 部",
+            text = s.countItems(lib.itemCount()),
             color = Color.White.copy(alpha = 0.94f),
             fontSize = 10.sp,
             fontWeight = FontWeight.SemiBold,

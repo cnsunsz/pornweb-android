@@ -2,6 +2,8 @@ package com.pornweb.android.data
 
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -18,6 +20,9 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.io.FileOutputStream
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.coroutineContext
 
@@ -52,6 +57,31 @@ class AppUpdater(private val context: Context) {
     private val _availableUpdate = MutableStateFlow<AppUpdateInfo?>(null)
     val availableUpdate = _availableUpdate.asStateFlow()
 
+    var autoCheckEnabled: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_CHECK_ENABLED, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_AUTO_CHECK_ENABLED, value).apply()
+        }
+
+    var wifiOnlyAutoCheck: Boolean
+        get() = prefs.getBoolean(KEY_WIFI_ONLY, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_WIFI_ONLY, value).apply()
+        }
+
+    /** 0 = every launch, 4 = every 4 hours (default), 24 = every 24 hours */
+    var checkIntervalHours: Int
+        get() = prefs.getInt(KEY_INTERVAL_HOURS, 4)
+        set(value) {
+            prefs.edit().putInt(KEY_INTERVAL_HOURS, value).apply()
+        }
+
+    var lastCheckedAt: Long
+        get() = prefs.getLong(KEY_LAST_CHECK_AT, 0L)
+        private set(value) {
+            prefs.edit().putLong(KEY_LAST_CHECK_AT, value).apply()
+        }
+
     var ignoredVersion: String
         get() = prefs.getString(KEY_IGNORED_VERSION, null).orEmpty()
         set(value) {
@@ -62,10 +92,45 @@ class AppUpdater(private val context: Context) {
         ignoredVersion = version
     }
 
+    fun clearIgnoredVersion() {
+        ignoredVersion = ""
+    }
+
+    fun formattedLastChecked(): String? {
+        val ts = lastCheckedAt
+        if (ts <= 0L) return null
+        return try {
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+                .withZone(ZoneId.systemDefault())
+                .format(Instant.ofEpochMilli(ts))
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun isWifiConnected(): Boolean {
+        return try {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                ?: return true
+            val network = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(network) ?: return false
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+        } catch (_: Exception) {
+            true
+        }
+    }
+
     suspend fun checkLatest(force: Boolean = false): UpdateCheckResult {
         if (!force) {
-            val last = prefs.getLong(KEY_LAST_CHECK_AT, 0L)
-            if (System.currentTimeMillis() - last < AUTO_CHECK_INTERVAL_MS) {
+            if (!autoCheckEnabled) {
+                return UpdateCheckResult.Skipped("disabled")
+            }
+            if (wifiOnlyAutoCheck && !isWifiConnected()) {
+                return UpdateCheckResult.Skipped("wifi_only")
+            }
+            val intervalMs = checkIntervalHours.coerceAtLeast(0).toLong() * 60L * 60L * 1000L
+            if (intervalMs > 0L && System.currentTimeMillis() - lastCheckedAt < intervalMs) {
                 return UpdateCheckResult.Skipped("throttled")
             }
         }
@@ -78,16 +143,16 @@ class AppUpdater(private val context: Context) {
                     .build()
                 client.newCall(req).execute().use { resp ->
                     if (!resp.isSuccessful) {
-                        return@withContext UpdateCheckResult.Error("检查更新失败 (HTTP ${resp.code})")
+                        return@withContext UpdateCheckResult.Error("HTTP ${resp.code}")
                     }
                     val body = resp.body?.string().orEmpty()
                     if (body.isBlank()) {
-                        return@withContext UpdateCheckResult.Error("更新接口返回为空")
+                        return@withContext UpdateCheckResult.Error("Empty response")
                     }
                     val root = JsonParser.parseString(body).asJsonObject
                     val tagName = root.get("tag_name")?.asString?.trim().orEmpty()
                     if (tagName.isEmpty()) {
-                        return@withContext UpdateCheckResult.Error("未解析到版本号")
+                        return@withContext UpdateCheckResult.Error("Missing tag_name")
                     }
                     val remoteVersion = tagName.removePrefix("v").removePrefix("V").trim()
                     val htmlUrl = root.get("html_url")?.asString?.trim().orEmpty()
@@ -129,7 +194,7 @@ class AppUpdater(private val context: Context) {
                         }
                     }
 
-                    prefs.edit().putLong(KEY_LAST_CHECK_AT, System.currentTimeMillis()).apply()
+                    lastCheckedAt = System.currentTimeMillis()
 
                     val info = AppUpdateInfo(
                         version = remoteVersion,
@@ -154,7 +219,7 @@ class AppUpdater(private val context: Context) {
                     }
                 }
             } catch (e: Exception) {
-                UpdateCheckResult.Error(e.localizedMessage ?: "网络请求失败")
+                UpdateCheckResult.Error(e.localizedMessage ?: "Network error")
             }
         }
     }
@@ -172,10 +237,9 @@ class AppUpdater(private val context: Context) {
     ): Result<File> = withContext(Dispatchers.IO) {
         val url = info.apkUrl
         if (url.isNullOrBlank()) {
-            return@withContext Result.failure(IllegalStateException("未找到 APK 下载链接"))
+            return@withContext Result.failure(IllegalStateException("Missing APK URL"))
         }
         val dir = File(context.cacheDir, "updates").apply { mkdirs() }
-        // Clean stale APKs from previous versions
         val target = apkTargetFile(info)
         dir.listFiles()?.forEach { f ->
             if (f.name != target.name) {
@@ -195,10 +259,10 @@ class AppUpdater(private val context: Context) {
                 .build()
             client.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) {
-                    return@withContext Result.failure(IllegalStateException("下载失败 (HTTP ${resp.code})"))
+                    return@withContext Result.failure(IllegalStateException("HTTP ${resp.code}"))
                 }
                 val body = resp.body
-                    ?: return@withContext Result.failure(IllegalStateException("下载响应为空"))
+                    ?: return@withContext Result.failure(IllegalStateException("Empty body"))
                 val total = body.contentLength().takeIf { it > 0L } ?: info.apkSizeBytes
                 var downloaded = 0L
                 var lastEmit = 0L
@@ -208,7 +272,7 @@ class AppUpdater(private val context: Context) {
                         while (true) {
                             if (!coroutineContext.isActive) {
                                 runCatching { partFile.delete() }
-                                return@withContext Result.failure(IllegalStateException("已取消下载"))
+                                return@withContext Result.failure(IllegalStateException("Cancelled"))
                             }
                             val n = input.read(buf)
                             if (n < 0) break
@@ -240,13 +304,13 @@ class AppUpdater(private val context: Context) {
     /** Launches system APK installer (or prompts for unknown-sources permission first on Android 8+). */
     fun installApk(activityContext: Context, apkFile: File): Boolean {
         if (!apkFile.exists()) {
-            Toast.makeText(activityContext, "安装包不存在，请重新下载", Toast.LENGTH_SHORT).show()
+            Toast.makeText(activityContext, "APK file missing", Toast.LENGTH_SHORT).show()
             return false
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             !activityContext.packageManager.canRequestPackageInstalls()
         ) {
-            Toast.makeText(activityContext, "请先允许「安装未知应用」，返回后再点立即安装", Toast.LENGTH_LONG).show()
+            Toast.makeText(activityContext, "Allow installing unknown apps, then tap Install again", Toast.LENGTH_LONG).show()
             val intent = Intent(
                 Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                 Uri.parse("package:${activityContext.packageName}")
@@ -268,7 +332,7 @@ class AppUpdater(private val context: Context) {
             activityContext.startActivity(intent)
             true
         } catch (e: Exception) {
-            Toast.makeText(activityContext, "无法启动安装器：${e.localizedMessage}", Toast.LENGTH_LONG).show()
+            Toast.makeText(activityContext, e.localizedMessage ?: "Install failed", Toast.LENGTH_LONG).show()
             false
         }
     }
@@ -292,7 +356,9 @@ class AppUpdater(private val context: Context) {
             "https://api.github.com/repos/cnsunsz/pornweb-android/releases/latest"
         private const val RELEASES_PAGE_URL =
             "https://github.com/cnsunsz/pornweb-android/releases/latest"
-        private const val AUTO_CHECK_INTERVAL_MS = 4L * 60L * 60L * 1000L
+        private const val KEY_AUTO_CHECK_ENABLED = "auto_check_enabled"
+        private const val KEY_WIFI_ONLY = "wifi_only_auto_check"
+        private const val KEY_INTERVAL_HOURS = "check_interval_hours"
         private const val KEY_LAST_CHECK_AT = "last_check_at"
         private const val KEY_IGNORED_VERSION = "ignored_version"
 
@@ -309,7 +375,7 @@ class AppUpdater(private val context: Context) {
         }
 
         private fun cleanReleaseNotes(raw: String): String {
-            if (raw.isBlank()) return "优化界面体验与稳定性修复。"
+            if (raw.isBlank()) return "UI & stability improvements."
             val trimmed = raw
                 .substringBefore("\n---")
                 .lines()
@@ -320,7 +386,7 @@ class AppUpdater(private val context: Context) {
                 .replace(Regex("`([^`]+)`"), "$1")
                 .replace(Regex("^###\\s*", RegexOption.MULTILINE), "")
                 .trim()
-            return trimmed.ifBlank { "优化界面体验与稳定性修复。" }
+            return trimmed.ifBlank { "UI & stability improvements." }
         }
     }
 }

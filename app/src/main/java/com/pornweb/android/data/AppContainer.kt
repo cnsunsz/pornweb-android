@@ -32,6 +32,7 @@ class AppContainer(context: Context) {
     val tokenStore = TokenStore(context)
     val playerPrefs = PlayerPrefs(context)
     val appUpdater = AppUpdater(context)
+    val languageStore = LanguageStore(context)
     val gson: Gson = GsonBuilder().create()
 
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
