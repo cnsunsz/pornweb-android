@@ -1,29 +1,31 @@
 package com.pornweb.android.ui
 
-import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.People
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
@@ -37,10 +39,10 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.pornweb.android.PornWebApp
-import com.pornweb.android.ui.components.AccessRenewDialog
-import com.pornweb.android.ui.components.UsdtRenewDialog
 import com.pornweb.android.ui.actors.ActorMediaScreen
 import com.pornweb.android.ui.actors.ActorsScreen
+import com.pornweb.android.ui.components.AccessRenewDialog
+import com.pornweb.android.ui.components.UsdtRenewDialog
 import com.pornweb.android.ui.connect.ServerConnectScreen
 import com.pornweb.android.ui.detail.DetailScreen
 import com.pornweb.android.ui.home.HomeScreen
@@ -50,20 +52,19 @@ import com.pornweb.android.ui.player.PlayerScreen
 import com.pornweb.android.ui.search.SearchScreen
 import com.pornweb.android.ui.settings.PlaybackSettingsScreen
 import com.pornweb.android.ui.settings.SettingsScreen
-import com.pornweb.android.ui.theme.PwAccent
-import com.pornweb.android.ui.theme.PwBg
-import com.pornweb.android.ui.theme.PwSurface
+import com.pornweb.android.ui.theme.AmbientGlassBackground
+import com.pornweb.android.ui.theme.LiquidGlassTabBar
+import com.pornweb.android.ui.theme.LiquidNavTab
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
-private data class Tab(val route: String, val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
-
-private val tabs = listOf(
-    Tab("home", "首页", Icons.Default.Home),
-    Tab("library", "媒体库", Icons.Default.GridView),
-    Tab("actors", "演员", Icons.Default.People),
-    Tab("search", "搜索", Icons.Default.Search),
-    Tab("settings", "我的", Icons.Default.Person)
+private val primaryTabs = listOf(
+    LiquidNavTab("home", "首页", Icons.Outlined.Home, Icons.Filled.Home),
+    LiquidNavTab("library", "媒体库", Icons.Outlined.GridView, Icons.Filled.GridView),
+    LiquidNavTab("actors", "演员", Icons.Outlined.People, Icons.Filled.People),
+    LiquidNavTab("settings", "我的", Icons.Outlined.Person, Icons.Filled.Person)
 )
 
 @Composable
@@ -78,11 +79,14 @@ fun PornWebRoot() {
     val nav = rememberNavController()
     val backStack by nav.currentBackStackEntryAsState()
     val current = backStack?.destination?.route ?: start
+
     fun isTab(route: String?): Boolean {
         val r = route ?: return false
         return r == "home" || r.startsWith("library") || r == "actors" || r == "search" || r == "settings"
-            // playback_settings is a subpage without bottom bar
     }
+
+    val showDock = isTab(current)
+    val rootHazeState = remember { HazeState() }
 
     var showAccessRenew by remember { mutableStateOf(false) }
     var showUsdtRenew by remember { mutableStateOf(false) }
@@ -139,50 +143,47 @@ fun PornWebRoot() {
         )
     }
 
-    Scaffold(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(PwBg),
-        containerColor = PwBg,
-        bottomBar = {
-            if (isTab(current)) {
-                NavigationBar(containerColor = PwSurface) {
-                    tabs.forEach { tab ->
-                        NavigationBarItem(
-                            selected = if (tab.route == "library") current?.startsWith("library") == true else current == tab.route,
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = PwAccent,
-                                selectedTextColor = PwAccent,
-                                indicatorColor = PwAccent.copy(alpha = 0.18f)
-                            ),
-                            onClick = {
-                                if (tab.route == "home") {
-                                    // library?folder=... sits on top of home; launchSingleTop
-                                    // to "home" is a no-op and the Home tab appears dead.
-                                    if (current != "home") {
-                                        if (!nav.popBackStack("home", inclusive = false)) {
-                                            nav.navigate("home") { launchSingleTop = true }
-                                        }
-                                    }
-                                } else {
-                                    val dest = if (tab.route == "library") "library?folder=" else tab.route
-                                    nav.navigate(dest) {
-                                        popUpTo("home") { saveState = true }
-                                        launchSingleTop = true
-                                        restoreState = tab.route != "library"
-                                    }
-                                }
-                            },
-                            icon = { Icon(tab.icon, contentDescription = tab.label) },
-                            label = { Text(tab.label) }
-                        )
-                    }
+    fun navigateToTab(route: String) {
+        if (route == "home") {
+            if (current != "home") {
+                if (!nav.popBackStack("home", inclusive = false)) {
+                    nav.navigate("home") { launchSingleTop = true }
                 }
             }
+        } else {
+            val dest = if (route == "library") "library?folder=" else route
+            nav.navigate(dest) {
+                popUpTo("home") { saveState = true }
+                launchSingleTop = true
+                restoreState = route != "library"
+            }
         }
-    ) { padding ->
-        Box(Modifier.padding(padding)) {
-            NavHost(navController = nav, startDestination = start) {
+    }
+
+    val selectedPrimaryIndex = when {
+        current == "home" -> 0
+        current.startsWith("library") -> 1
+        current == "actors" -> 2
+        current == "settings" -> 3
+        else -> -1
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Content layer: apply hazeSource only on tab screens so ExoPlayer SurfaceView stays pure hardware overlay
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (showDock) Modifier.hazeSource(state = rootHazeState) else Modifier)
+        ) {
+            AmbientGlassBackground()
+            NavHost(
+                navController = nav,
+                startDestination = start,
+                enterTransition = { fadeIn(animationSpec = tween(220)) },
+                exitTransition = { fadeOut(animationSpec = tween(180)) },
+                popEnterTransition = { fadeIn(animationSpec = tween(220)) },
+                popExitTransition = { fadeOut(animationSpec = tween(180)) }
+            ) {
                 composable("connect") {
                     ServerConnectScreen(onConnected = {
                         nav.navigate("login") { popUpTo("connect") { inclusive = true } }
@@ -264,7 +265,8 @@ fun PornWebRoot() {
                         onEditServer = {
                             nav.navigate("connect")
                         },
-                        onPlaybackSettings = { nav.navigate("playback_settings") }
+                        onPlaybackSettings = { nav.navigate("playback_settings") },
+                        onOpenMedia = { id -> nav.navigate("detail/$id") }
                     )
                 }
                 composable("playback_settings") {
@@ -306,6 +308,23 @@ fun PornWebRoot() {
                     )
                 }
             }
+        }
+
+        // Floating iOS 26/27 Liquid Glass Tab Bar overlaid on top of live scrolling content
+        AnimatedVisibility(
+            visible = showDock,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = fadeIn(tween(220)) + slideInVertically(tween(260)) { it / 2 },
+            exit = fadeOut(tween(160)) + slideOutVertically(tween(200)) { it / 2 }
+        ) {
+            LiquidGlassTabBar(
+                primaryTabs = primaryTabs,
+                selectedPrimaryIndex = selectedPrimaryIndex,
+                searchSelected = current == "search",
+                hazeState = rootHazeState,
+                onSelectPrimary = { tab -> navigateToTab(tab.route) },
+                onSelectSearch = { navigateToTab("search") }
+            )
         }
     }
 }

@@ -1,75 +1,216 @@
 package com.pornweb.android.ui.settings
 
+import android.content.Context
 import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PlayCircleOutline
+import androidx.compose.material.icons.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import coil.annotation.ExperimentalCoilApi
 import com.pornweb.android.BuildConfig
 import com.pornweb.android.PornWebApp
+import com.pornweb.android.data.MediaItem
 import com.pornweb.android.data.PasswordChangeRequest
+import com.pornweb.android.data.PaymentOrderStatusResponse
 import com.pornweb.android.data.User
 import com.pornweb.android.ui.components.AccessRenewDialog
-import com.pornweb.android.ui.components.AccessRenewForm
-import com.pornweb.android.ui.components.AccessStatusBanner
+import com.pornweb.android.ui.components.PosterCard
 import com.pornweb.android.ui.components.UsdtRenewDialog
-import com.pornweb.android.ui.components.UsdtRenewSection
+import com.pornweb.android.ui.theme.LiquidDockBottomPadding
+import com.pornweb.android.ui.theme.LiquidGlassBadge
+import com.pornweb.android.ui.theme.LiquidGlassButton
+import com.pornweb.android.ui.theme.LiquidGlassCard
+import com.pornweb.android.ui.theme.LiquidGlassDialog
+import com.pornweb.android.ui.theme.LiquidGlassDivider
+import com.pornweb.android.ui.theme.LiquidGlassIconButton
+import com.pornweb.android.ui.theme.LiquidGlassSecondaryButton
+import com.pornweb.android.ui.theme.LiquidGlassTextField
+import com.pornweb.android.ui.theme.LiquidGlassTopHeader
+import com.pornweb.android.ui.theme.PwAccent
+import com.pornweb.android.ui.theme.PwAccentGlow
+import com.pornweb.android.ui.theme.PwDanger
 import com.pornweb.android.ui.theme.PwMuted
+import com.pornweb.android.ui.theme.PwOnBg
+import com.pornweb.android.ui.theme.PwSuccess
+import com.pornweb.android.ui.theme.PwSurfaceHigh
+import com.pornweb.android.ui.theme.PwWarning
+import com.pornweb.android.ui.theme.liquidGlass
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalCoilApi::class)
 @Composable
-fun SettingsScreen(onLoggedOut: () -> Unit, onEditServer: () -> Unit, onPlaybackSettings: () -> Unit = {}) {
-    val app = LocalContext.current.applicationContext as PornWebApp
+fun SettingsScreen(
+    onLoggedOut: () -> Unit,
+    onEditServer: () -> Unit,
+    onPlaybackSettings: () -> Unit = {},
+    onOpenMedia: (Long) -> Unit = {}
+) {
+    val context = LocalContext.current
+    val app = context.applicationContext as PornWebApp
     val c = app.container
     val user by c.tokenStore.userFlow.collectAsState()
-    var oldPw by remember { mutableStateOf("") }
-    var newPw by remember { mutableStateOf("") }
-    var message by remember { mutableStateOf<String?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
+    val prefs = c.playerPrefs
+
+    var historyItems by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
+    var cacheBytes by remember { mutableLongStateOf(0L) }
+    var refreshing by remember { mutableStateOf(false) }
+
     var showRenew by remember { mutableStateOf(false) }
     var showUsdtRenew by remember { mutableStateOf(false) }
+    var showOrders by remember { mutableStateOf(false) }
+    var showChangePassword by remember { mutableStateOf(false) }
     var showDeleteAccount by remember { mutableStateOf(false) }
+
     val scope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val screenHaze = remember { HazeState() }
+    val pullState = rememberPullToRefreshState()
+    var headerHeightPx by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    val headerHeightDp = if (headerHeightPx > 0) with(density) { headerHeightPx.toDp() } else 76.dp
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
+    suspend fun loadAll() {
+        coroutineScope {
+            launch { c.refreshCurrentUser() }
+            val hist = async {
+                try { c.api.continueWatching().items.orEmpty() } catch (_: Exception) { emptyList() }
+            }
+            val bytes = async { computeImageCacheBytes(context) }
+            historyItems = hist.await()
+            cacheBytes = bytes.await()
+        }
+    }
+
+    fun clearImageCache() {
+        scope.launch {
+            withContext(Dispatchers.IO) {
+                try { c.imageLoader.memoryCache?.clear() } catch (_: Exception) {}
+                try { c.imageLoader.diskCache?.clear() } catch (_: Exception) {}
+                try { File(context.cacheDir, "image_cache").deleteRecursively() } catch (_: Exception) {}
+            }
+            cacheBytes = computeImageCacheBytes(context)
+            Toast.makeText(context, "图片缓存已清理", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     LaunchedEffect(Unit) {
-        c.refreshCurrentUser()
+        loadAll()
+    }
+
+    LaunchedEffect(Unit) {
+        c.mediaUpdated.collectLatest {
+            try {
+                historyItems = c.api.continueWatching().items.orEmpty()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                scope.launch { loadAll() }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     if (showRenew) {
         AccessRenewDialog(
             onDismiss = { showRenew = false },
-            onActivated = { scope.launch { c.refreshCurrentUser() } },
+            onActivated = {
+                scope.launch {
+                    c.refreshCurrentUser()
+                    c.notifyLibraryRefresh()
+                }
+            },
             onUsdtRenew = { showUsdtRenew = true }
         )
     }
@@ -77,8 +218,21 @@ fun SettingsScreen(onLoggedOut: () -> Unit, onEditServer: () -> Unit, onPlayback
     if (showUsdtRenew) {
         UsdtRenewDialog(
             onDismiss = { showUsdtRenew = false },
-            onPaid = { scope.launch { c.refreshCurrentUser() } }
+            onPaid = {
+                scope.launch {
+                    c.refreshCurrentUser()
+                    c.notifyLibraryRefresh()
+                }
+            }
         )
+    }
+
+    if (showOrders) {
+        MyOrdersDialog(onDismiss = { showOrders = false })
+    }
+
+    if (showChangePassword) {
+        ChangePasswordDialog(onDismiss = { showChangePassword = false })
     }
 
     if (showDeleteAccount) {
@@ -91,221 +245,1079 @@ fun SettingsScreen(onLoggedOut: () -> Unit, onEditServer: () -> Unit, onPlayback
         )
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp)
-    ) {
-        Text("我的", style = MaterialTheme.typography.headlineMedium)
-        Spacer(Modifier.height(12.dp))
-        Text(user?.username ?: "未登录", style = MaterialTheme.typography.titleMedium)
-        if (!user?.email.isNullOrBlank()) {
-            Text(user?.email ?: "", color = PwMuted, style = MaterialTheme.typography.bodySmall)
-        }
-        Spacer(Modifier.height(12.dp))
-        AccessStatusBanner(
-            user = user,
-            onRenew = { showRenew = true },
-            onUsdtRenew = { showUsdtRenew = true }
-        )
-        if (user != null) {
-            MembershipAuthBlock(user = user!!)
-            if (user?.isAdmin != true) {
-                AccessRenewForm(
-                    onActivated = { scope.launch { c.refreshCurrentUser() } }
-                )
-                UsdtRenewSection(
-                    onPaid = { scope.launch { c.refreshCurrentUser() } }
-                )
-            }
-        }
-        Spacer(Modifier.height(24.dp))
-        Text("服务器", style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "服务器：web.cnsz.kdns.fr",
-            color = PwMuted,
-            style = MaterialTheme.typography.bodyMedium
-        )
-        TextButtonLike(onEditServer)
-        Spacer(Modifier.height(16.dp))
-        OutlinedButton(onClick = onPlaybackSettings, modifier = Modifier.fillMaxWidth()) {
-            Text("播放设置")
-        }
-        Spacer(Modifier.height(24.dp))
-        Text("修改密码", style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
-            value = oldPw,
-            onValueChange = { oldPw = it },
-            label = { Text("当前密码") },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
-            value = newPw,
-            onValueChange = { newPw = it },
-            label = { Text("新密码（至少 6 位）") },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(
-            onClick = {
+    val membership = remember(user) { resolveMembershipInfo(user) }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        PullToRefreshBox(
+            isRefreshing = refreshing,
+            onRefresh = {
                 scope.launch {
-                    error = null
-                    message = null
-                    if (newPw.length < 6) {
-                        error = "新密码至少 6 位"
-                        return@launch
-                    }
-                    try {
-                        val resp = c.api.changePassword(PasswordChangeRequest(oldPw, newPw))
-                        if (resp.isSuccessful) {
-                            message = "密码已更新"
-                            oldPw = ""
-                            newPw = ""
-                        } else {
-                            error = "修改失败 (${resp.code()})"
-                        }
-                    } catch (e: Exception) {
-                        error = c.parseError(e)
-                    }
+                    refreshing = true
+                    try { loadAll() } finally { refreshing = false }
                 }
             },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("更新密码") }
-        if (user != null) {
-            Spacer(Modifier.height(32.dp))
-            Text("账户", style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(8.dp))
-            if (user?.isAdmin == true) {
-                Text(
-                    "管理员账户不可自行注销",
-                    color = PwMuted,
-                    style = MaterialTheme.typography.bodySmall
+            state = pullState,
+            indicator = {
+                PullToRefreshDefaults.Indicator(
+                    state = pullState,
+                    isRefreshing = refreshing,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = headerHeightDp),
+                    containerColor = PwSurfaceHigh,
+                    color = PwAccent
                 )
-            } else {
-                OutlinedButton(
-                    onClick = { showDeleteAccount = true },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error
+            },
+            modifier = Modifier
+                .fillMaxSize()
+                .hazeSource(state = screenHaze)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(
+                        top = headerHeightDp + 12.dp,
+                        bottom = LiquidDockBottomPadding + navBottom
+                    ),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                // 1. Video-App Profile Header + 3-Metric Strip
+                Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    ProfileHeroRow(user = user, membership = membership)
+                    Spacer(Modifier.height(14.dp))
+                    ProfileStatsStrip(
+                        watchingCount = historyItems.size,
+                        daysLeft = membership.shortDays,
+                        daysColor = membership.accentColor,
+                        cacheText = formatBytes(cacheBytes),
+                        onClickCache = { clearImageCache() }
                     )
-                ) { Text("注销账户") }
-                Text(
-                    "注销后无法恢复，请谨慎操作",
-                    color = PwMuted,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(top = 4.dp)
+                }
+
+                // 2. Flagship Black-Gold Liquid Glass VIP Membership Pass
+                VipMembershipPassCard(
+                    user = user,
+                    membership = membership,
+                    onRenewCode = { showRenew = true },
+                    onOnlineRenew = { showUsdtRenew = true },
+                    onOrders = { showOrders = true },
+                    modifier = Modifier.padding(horizontal = 16.dp)
                 )
+
+                // 3. 4-Column Video App Quick Action Grid (金刚区)
+                QuickServiceGrid(
+                    isAdmin = user?.isAdmin == true,
+                    onPlaybackSettings = onPlaybackSettings,
+                    onRenewCode = { showRenew = true },
+                    onOrders = { showOrders = true },
+                    onClearCache = { clearImageCache() },
+                    onServerTest = onEditServer,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+
+                // 4. Watch History / Continue Watching Carousel (各大视频 App 灵魂区块)
+                WatchHistorySection(
+                    items = historyItems,
+                    imageOf = { c.resolveImage(it) },
+                    onOpenMedia = onOpenMedia
+                )
+
+                // 5. Grouped iOS Settings & Account Services
+                Column(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        "更多服务",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = PwMuted,
+                        modifier = Modifier.padding(start = 6.dp)
+                    )
+                    LiquidGlassCard(contentPadding = PaddingValues(vertical = 6.dp, horizontal = 14.dp)) {
+                        SettingsActionRow(
+                            icon = Icons.Rounded.PlayCircleOutline,
+                            iconTint = PwAccentGlow,
+                            title = "播放设置",
+                            subtitle = "默认 ${prefs.defaultSpeed}x · 跳过 ${prefs.skipSeconds}s · 手势与连播",
+                            onClick = onPlaybackSettings
+                        )
+                        LiquidGlassDivider(modifier = Modifier.padding(start = 48.dp))
+                        SettingsActionRow(
+                            icon = Icons.Rounded.Lock,
+                            iconTint = Color(0xFFA78BFA),
+                            title = "修改登录密码",
+                            subtitle = "更新当前账户的登录密码",
+                            onClick = { showChangePassword = true }
+                        )
+                        LiquidGlassDivider(modifier = Modifier.padding(start = 48.dp))
+                        SettingsActionRow(
+                            icon = Icons.Rounded.Dns,
+                            iconTint = Color(0xFF60A5FA),
+                            title = "媒体服务器",
+                            subtitle = "web.cnsz.kdns.fr",
+                            trailingBadge = "在线",
+                            trailingBadgeColor = PwSuccess,
+                            onClick = onEditServer
+                        )
+                        if (user != null && user?.isAdmin != true) {
+                            LiquidGlassDivider(modifier = Modifier.padding(start = 48.dp))
+                            SettingsActionRow(
+                                icon = Icons.Rounded.DeleteOutline,
+                                iconTint = PwDanger,
+                                title = "注销账户",
+                                subtitle = "永久注销后不可恢复，请谨慎操作",
+                                titleColor = PwDanger,
+                                onClick = { showDeleteAccount = true }
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(2.dp))
+
+                    // Clean Logout Pill Button
+                    LiquidGlassSecondaryButton(
+                        onClick = {
+                            c.tokenStore.clear()
+                            onLoggedOut()
+                        },
+                        height = 48.dp,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.Logout,
+                            contentDescription = null,
+                            tint = PwOnBg,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text("退出登录", color = PwOnBg, style = MaterialTheme.typography.labelLarge)
+                    }
+
+                    // Minimal Version Footer
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp, bottom = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            "PornWeb Android v${BuildConfig.VERSION_NAME}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = PwOnBg.copy(alpha = 0.72f),
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            "iOS Liquid Glass · 视觉 v3.0",
+                            color = PwMuted.copy(alpha = 0.75f),
+                            fontSize = 11.sp,
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
+                    }
+                }
             }
         }
-        Spacer(Modifier.height(32.dp))
-        Button(
-            onClick = {
-                c.tokenStore.clear()
-                onLoggedOut()
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("退出登录") }
-        if (message != null) Text(message!!, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 12.dp))
-        if (error != null) Text(error!!, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 12.dp))
-        Spacer(Modifier.height(24.dp))
-        Text(
-            "PornWeb Android ${BuildConfig.VERSION_NAME}",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onBackground
+
+        // Floating Minimal Top Header (Video-App style with Settings Gear Orb)
+        LiquidGlassTopHeader(
+            hazeState = screenHaze,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .onSizeChanged { headerHeightPx = it.height }
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("我的", style = MaterialTheme.typography.headlineMedium)
+                LiquidGlassIconButton(
+                    onClick = onPlaybackSettings,
+                    size = 38.dp
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Settings,
+                        contentDescription = "播放设置",
+                        tint = Color.White.copy(alpha = 0.90f),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+private data class MembershipDisplay(
+    val statusLabel: String,
+    val cardTitle: String,
+    val cardSubtitle: String,
+    val shortDays: String,
+    val accentColor: Color,
+    val isExpired: Boolean,
+    val isPermanent: Boolean,
+    val isAdmin: Boolean
+)
+
+private fun resolveMembershipInfo(user: User?): MembershipDisplay {
+    if (user == null) {
+        return MembershipDisplay(
+            statusLabel = "未登录",
+            cardTitle = "未登录账户",
+            cardSubtitle = "登录后可同步观看记录与会员权益",
+            shortDays = "—",
+            accentColor = PwMuted,
+            isExpired = false,
+            isPermanent = false,
+            isAdmin = false
         )
-        Text(
-            "视觉 v2.0.1 管站风",
-            color = PwMuted,
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(top = 4.dp)
+    }
+    if (user.isAdmin == true) {
+        return MembershipDisplay(
+            statusLabel = "管理员",
+            cardTitle = "管理员 · 永久特权",
+            cardSubtitle = "全库无限制观影 · 永久有效",
+            shortDays = "永久",
+            accentColor = PwAccentGlow,
+            isExpired = false,
+            isPermanent = true,
+            isAdmin = true
+        )
+    }
+    val left = user.accessDaysLeft
+    val expired = user.accessActive == false || left == 0
+    val permanent = !expired && left == null && user.accessExpiresAt.isNullOrBlank()
+    val expiresFormatted = user.accessExpiresAt?.let { formatAccessExpiresAt(it) }?.takeIf { it != "—" }
+
+    return when {
+        expired -> MembershipDisplay(
+            statusLabel = "已过期",
+            cardTitle = "VIP 会员已到期",
+            cardSubtitle = if (expiresFormatted != null) "已于 $expiresFormatted 到期，续费恢复全库播放" else "请使用授权码或在线续费解锁观影",
+            shortDays = "0 天",
+            accentColor = PwDanger,
+            isExpired = true,
+            isPermanent = false,
+            isAdmin = false
+        )
+        permanent || (left == null && user.accessActive == true) -> MembershipDisplay(
+            statusLabel = "永久 VIP",
+            cardTitle = "PornWeb 永久 VIP",
+            cardSubtitle = "畅享全库高清原画与跨端进度同步",
+            shortDays = "永久",
+            accentColor = PwAccentGlow,
+            isExpired = false,
+            isPermanent = true,
+            isAdmin = false
+        )
+        user.accessExpiringSoon() -> MembershipDisplay(
+            statusLabel = "即将到期",
+            cardTitle = "VIP 会员剩余 ${left ?: 0} 天",
+            cardSubtitle = if (expiresFormatted != null) "到期时间：$expiresFormatted · 建议提前续费" else "即将到期，建议提前续费",
+            shortDays = "${left ?: 0} 天",
+            accentColor = PwWarning,
+            isExpired = false,
+            isPermanent = false,
+            isAdmin = false
+        )
+        else -> MembershipDisplay(
+            statusLabel = "VIP 会员",
+            cardTitle = "PornWeb VIP 会员",
+            cardSubtitle = if (expiresFormatted != null) "有效期至 $expiresFormatted" else "剩余 ${left ?: 0} 天 · 畅享高清观影",
+            shortDays = "${left ?: 0} 天",
+            accentColor = PwSuccess,
+            isExpired = false,
+            isPermanent = false,
+            isAdmin = false
         )
     }
 }
 
 @Composable
-private fun MembershipAuthBlock(user: User) {
-    val status: String
-    val daysLeft: String
-    val expires: String
-
-    if (user.isAdmin == true) {
-        status = "永久"
-        daysLeft = "永久"
-        expires = "管理员 · 永久"
-    } else {
-        val left = user.accessDaysLeft
-        val expired = user.accessActive == false || left == 0
-        val permanent = !expired && left == null && user.accessExpiresAt.isNullOrBlank()
-        status = when {
-            expired -> "已过期"
-            permanent || (left == null && user.accessActive == true) -> "永久"
-            else -> "有效"
-        }
-        daysLeft = when {
-            expired -> "已到期"
-            permanent || left == null -> "永久"
-            else -> "${left} 天"
-        }
-        expires = when {
-            permanent || (user.isAdmin == true) -> "永久"
-            user.accessExpiresAt.isNullOrBlank() -> "—"
-            else -> formatAccessExpiresAt(user.accessExpiresAt)
-        }
-    }
-
-    Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-        Text("会员授权", style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(6.dp))
-        Text("状态：$status", color = PwMuted, style = MaterialTheme.typography.bodyMedium)
-        Text("剩余天数：$daysLeft", color = PwMuted, style = MaterialTheme.typography.bodyMedium)
-        Text("到期时间：$expires", color = PwMuted, style = MaterialTheme.typography.bodyMedium)
-    }
-}
-
-/** ISO8601 → local `yyyy-MM-dd HH:mm` (Asia/Shanghai); fallback to substring. */
-private fun formatAccessExpiresAt(raw: String): String {
-    val trimmed = raw.trim()
-    if (trimmed.isEmpty()) return "—"
-    return try {
-        val instant = Instant.parse(trimmed)
-        val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
-            .withZone(ZoneId.of("Asia/Shanghai"))
-        formatter.format(instant)
-    } catch (_: Exception) {
-        try {
-            // e.g. 2026-09-16T12:00:00+08:00 or without Z
-            val normalized = when {
-                trimmed.length >= 19 && (trimmed[10] == 'T' || trimmed[10] == ' ') ->
-                    trimmed.substring(0, 19).replace('T', ' ').take(16)
-                trimmed.length >= 16 -> trimmed.take(16).replace('T', ' ')
-                else -> trimmed
+private fun ProfileHeroRow(user: User?, membership: MembershipDisplay) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        // Large Glowing Frosted Avatar Orb
+        Box(
+            modifier = Modifier
+                .size(64.dp)
+                .clip(CircleShape)
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(
+                            PwAccent.copy(alpha = 0.42f),
+                            Color(0xFF4F46E5).copy(alpha = 0.30f)
+                        )
+                    )
+                )
+                .border(
+                    width = 1.2.dp,
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.65f),
+                            PwAccentGlow.copy(alpha = 0.45f),
+                            Color.White.copy(alpha = 0.18f)
+                        )
+                    ),
+                    shape = CircleShape
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            val initial = user?.username?.trim()?.firstOrNull()?.uppercaseChar()?.toString()
+            if (initial != null) {
+                Text(
+                    text = initial,
+                    color = Color.White,
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Rounded.Person,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(30.dp)
+                )
             }
-            normalized
-        } catch (_: Exception) {
-            trimmed
+        }
+
+        Column(modifier = Modifier.weight(1f)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = user?.username ?: "未登录",
+                    style = MaterialTheme.typography.headlineMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                LiquidGlassBadge(
+                    text = membership.statusLabel,
+                    accent = membership.accentColor
+                )
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = user?.email?.takeIf { it.isNotBlank() }
+                    ?: if (user?.id != null) "UID ${user.id} · 私人影院账户" else "私人影院账户",
+                color = PwMuted,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
 
+@Composable
+private fun ProfileStatsStrip(
+    watchingCount: Int,
+    daysLeft: String,
+    daysColor: Color,
+    cacheText: String,
+    onClickCache: () -> Unit
+) {
+    LiquidGlassCard(
+        shape = RoundedCornerShape(20.dp),
+        contentPadding = PaddingValues(vertical = 12.dp, horizontal = 8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            StatColumn(
+                value = watchingCount.toString(),
+                label = "最近在看",
+                modifier = Modifier.weight(1f)
+            )
+            VerticalGlassSeparator()
+            StatColumn(
+                value = daysLeft,
+                label = "会员时长",
+                valueColor = daysColor,
+                modifier = Modifier.weight(1f)
+            )
+            VerticalGlassSeparator()
+            StatColumn(
+                value = cacheText,
+                label = "图片缓存",
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(onClick = onClickCache)
+            )
+        }
+    }
+}
+
+@Composable
+private fun StatColumn(
+    value: String,
+    label: String,
+    modifier: Modifier = Modifier,
+    valueColor: Color = PwOnBg
+) {
+    Column(
+        modifier = modifier.padding(vertical = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = value,
+            color = valueColor,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = label,
+            color = PwMuted,
+            fontSize = 11.sp
+        )
+    }
+}
+
+@Composable
+private fun VerticalGlassSeparator() {
+    Box(
+        modifier = Modifier
+            .width(0.75.dp)
+            .height(26.dp)
+            .background(Color.White.copy(alpha = 0.12f))
+    )
+}
+
+@Composable
+private fun VipMembershipPassCard(
+    user: User?,
+    membership: MembershipDisplay,
+    onRenewCode: () -> Unit,
+    onOnlineRenew: () -> Unit,
+    onOrders: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(24.dp)
+    val cardGlow = if (membership.isExpired) PwDanger else PwAccent
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(
+                Brush.linearGradient(
+                    colors = if (membership.isExpired) {
+                        listOf(
+                            Color(0xFF2B141A),
+                            Color(0xFF17131E),
+                            Color(0xFF211218)
+                        )
+                    } else {
+                        listOf(
+                            Color(0xFF2E2210),
+                            Color(0xFF171521),
+                            Color(0xFF241B10)
+                        )
+                    }
+                )
+            )
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.14f),
+                        Color.Transparent,
+                        Color.White.copy(alpha = 0.04f)
+                    )
+                )
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        cardGlow.copy(alpha = 0.72f),
+                        Color.White.copy(alpha = 0.24f),
+                        cardGlow.copy(alpha = 0.18f),
+                        cardGlow.copy(alpha = 0.48f)
+                    )
+                ),
+                shape = shape
+            )
+            .padding(16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(cardGlow.copy(alpha = 0.20f))
+                    .border(0.85.dp, cardGlow.copy(alpha = 0.55f), RoundedCornerShape(13.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.WorkspacePremium,
+                    contentDescription = null,
+                    tint = if (membership.isExpired) PwDanger else PwAccentGlow,
+                    modifier = Modifier.size(23.dp)
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = membership.cardTitle,
+                    color = if (membership.isExpired) Color(0xFFFFD6D6) else Color(0xFFFFECC2),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = membership.cardSubtitle,
+                    color = Color.White.copy(alpha = 0.74f),
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (user != null && !membership.isAdmin) {
+                LiquidGlassButton(
+                    onClick = onOnlineRenew,
+                    height = 34.dp,
+                    contentPadding = PaddingValues(horizontal = 14.dp)
+                ) {
+                    Text(
+                        text = if (membership.isExpired) "立即开通" else "立即续费",
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+
+        if (user != null && !membership.isAdmin) {
+            Spacer(Modifier.height(14.dp))
+            LiquidGlassDivider()
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                VipSubActionPill(
+                    icon = Icons.Rounded.Key,
+                    label = "授权码兑换",
+                    onClick = onRenewCode,
+                    modifier = Modifier.weight(1f)
+                )
+                VipSubActionPill(
+                    icon = Icons.Rounded.WorkspacePremium,
+                    label = "在线套餐",
+                    onClick = onOnlineRenew,
+                    modifier = Modifier.weight(1f)
+                )
+                VipSubActionPill(
+                    icon = Icons.Rounded.ReceiptLong,
+                    label = "订单记录",
+                    onClick = onOrders,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun VipSubActionPill(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.08f))
+            .border(0.7.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 7.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = PwAccentGlow,
+            modifier = Modifier.size(14.dp)
+        )
+        Spacer(Modifier.width(5.dp))
+        Text(
+            text = label,
+            color = Color.White.copy(alpha = 0.90f),
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun QuickServiceGrid(
+    isAdmin: Boolean,
+    onPlaybackSettings: () -> Unit,
+    onRenewCode: () -> Unit,
+    onOrders: () -> Unit,
+    onClearCache: () -> Unit,
+    onServerTest: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    LiquidGlassCard(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 14.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            QuickGridTile(
+                icon = Icons.Rounded.PlayCircleOutline,
+                label = "播放设置",
+                tint = PwAccentGlow,
+                onClick = onPlaybackSettings,
+                modifier = Modifier.weight(1f)
+            )
+            if (isAdmin) {
+                QuickGridTile(
+                    icon = Icons.Rounded.Dns,
+                    label = "连接检测",
+                    tint = Color(0xFF60A5FA),
+                    onClick = onServerTest,
+                    modifier = Modifier.weight(1f)
+                )
+            } else {
+                QuickGridTile(
+                    icon = Icons.Rounded.Key,
+                    label = "授权码",
+                    tint = PwSuccess,
+                    onClick = onRenewCode,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            QuickGridTile(
+                icon = Icons.Rounded.ReceiptLong,
+                label = "我的订单",
+                tint = Color(0xFF60A5FA),
+                onClick = onOrders,
+                modifier = Modifier.weight(1f)
+            )
+            QuickGridTile(
+                icon = Icons.Rounded.CleaningServices,
+                label = "清理缓存",
+                tint = Color(0xFFA78BFA),
+                onClick = onClearCache,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun QuickGridTile(
+    icon: ImageVector,
+    label: String,
+    tint: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(tint.copy(alpha = 0.15f))
+                .border(0.8.dp, tint.copy(alpha = 0.36f), RoundedCornerShape(14.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = tint,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+        Spacer(Modifier.height(7.dp))
+        Text(
+            text = label,
+            color = PwOnBg.copy(alpha = 0.90f),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun WatchHistorySection(
+    items: List<MediaItem>,
+    imageOf: (MediaItem) -> String,
+    onOpenMedia: (Long) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Rounded.History,
+                    contentDescription = null,
+                    tint = PwAccentGlow,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(Modifier.width(7.dp))
+                Text(
+                    text = "观看历史",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = PwOnBg
+                )
+                if (items.isNotEmpty()) {
+                    Spacer(Modifier.width(8.dp))
+                    LiquidGlassBadge(text = "${items.size} 部")
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        if (items.isEmpty()) {
+            LiquidGlassCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp)
+            ) {
+                Text(
+                    "暂无观看记录，播放影片后将自动同步到这里",
+                    color = PwMuted,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        } else {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(items, key = { it.mediaId() }) { item ->
+                    PosterCard(
+                        item = item,
+                        imageUrl = imageOf(item),
+                        width = 158.dp,
+                        aspectRatio = 16f / 9f,
+                        showProgress = true,
+                        showDuration = true
+                    ) {
+                        onOpenMedia(item.mediaId())
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsIconBadge(icon: ImageVector, tint: Color) {
+    val shape = RoundedCornerShape(10.dp)
+    Box(
+        modifier = Modifier
+            .size(34.dp)
+            .clip(shape)
+            .background(tint.copy(alpha = 0.16f))
+            .border(0.75.dp, tint.copy(alpha = 0.36f), shape),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(19.dp)
+        )
+    }
+}
+
+@Composable
+private fun SettingsActionRow(
+    icon: ImageVector,
+    iconTint: Color,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    titleColor: Color = PwOnBg,
+    trailingBadge: String? = null,
+    trailingBadgeColor: Color = PwSuccess
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 10.dp, horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        SettingsIconBadge(icon = icon, tint = iconTint)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, color = titleColor)
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = PwMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (trailingBadge != null) {
+            LiquidGlassBadge(text = trailingBadge, accent = trailingBadgeColor)
+        }
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            tint = PwMuted,
+            modifier = Modifier.size(20.dp)
+        )
+    }
+}
+
+@Composable
+private fun ChangePasswordDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val app = context.applicationContext as PornWebApp
+    val c = app.container
+    val scope = rememberCoroutineScope()
+    var oldPw by remember { mutableStateOf("") }
+    var newPw by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    fun submit() {
+        if (oldPw.isBlank()) {
+            error = "请输入当前密码"
+            return
+        }
+        if (newPw.length < 6) {
+            error = "新密码至少 6 位"
+            return
+        }
+        scope.launch {
+            busy = true
+            error = null
+            try {
+                val resp = c.api.changePassword(PasswordChangeRequest(oldPw, newPw))
+                if (resp.isSuccessful) {
+                    Toast.makeText(context, "密码已更新", Toast.LENGTH_SHORT).show()
+                    onDismiss()
+                } else {
+                    error = "修改失败 (${resp.code()})"
+                }
+            } catch (e: Exception) {
+                error = c.parseError(e)
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    LiquidGlassDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = "修改登录密码",
+        content = {
+            LiquidGlassTextField(
+                value = oldPw,
+                onValueChange = { oldPw = it },
+                label = "当前密码",
+                enabled = !busy,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+            )
+            Spacer(Modifier.height(10.dp))
+            LiquidGlassTextField(
+                value = newPw,
+                onValueChange = { newPw = it },
+                label = "新密码（至少 6 位）",
+                enabled = !busy,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+            )
+            if (error != null) {
+                Text(
+                    error!!,
+                    color = PwDanger,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+        },
+        actions = {
+            TextButton(onClick = onDismiss, enabled = !busy) {
+                Text("取消", color = PwMuted)
+            }
+            LiquidGlassButton(
+                onClick = { submit() },
+                enabled = !busy,
+                height = 40.dp,
+                contentPadding = PaddingValues(horizontal = 20.dp)
+            ) {
+                if (busy) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                } else {
+                    Text(
+                        "保存",
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+            }
+        }
+    )
+}
+
+@Composable
+private fun MyOrdersDialog(onDismiss: () -> Unit) {
+    val app = LocalContext.current.applicationContext as PornWebApp
+    val c = app.container
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var orders by remember { mutableStateOf<List<PaymentOrderStatusResponse>>(emptyList()) }
+
+    LaunchedEffect(Unit) {
+        loading = true
+        error = null
+        try {
+            val resp = c.api.myPayments()
+            orders = resp.orders ?: resp.items ?: emptyList()
+        } catch (e: Exception) {
+            error = c.parseError(e)
+        } finally {
+            loading = false
+        }
+    }
+
+    LiquidGlassDialog(
+        onDismissRequest = onDismiss,
+        title = "我的订单记录",
+        content = {
+            when {
+                loading -> {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.padding(vertical = 12.dp)
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = PwAccent
+                        )
+                        Text("正在加载订单…", color = PwMuted, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                error != null -> {
+                    Text(error!!, color = PwDanger, style = MaterialTheme.typography.bodySmall)
+                }
+                orders.isEmpty() -> {
+                    Text("暂无在线支付订单记录", color = PwMuted, style = MaterialTheme.typography.bodySmall)
+                }
+                else -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 320.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        orders.forEach { order ->
+                            val st = order.status?.lowercase()?.trim().orEmpty()
+                            val (statusText, statusColor) = when (st) {
+                                "paid" -> "已支付" to PwSuccess
+                                "expired" -> "已过期" to PwMuted
+                                "pending" -> "待支付" to PwWarning
+                                else -> (order.status ?: "未知") to PwMuted
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .liquidGlass(
+                                        shape = RoundedCornerShape(14.dp),
+                                        tint = Color(0xFF171C2A),
+                                        tintAlpha = 0.55f,
+                                        borderWidth = 0.75.dp
+                                    )
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "${order.days ?: 0} 天套餐 · ${formatOrderAmount(order.amount)}",
+                                        color = PwOnBg,
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                    val idStr = order.orderId?.takeIf { it.isNotBlank() } ?: order.txId.orEmpty()
+                                    if (idStr.isNotBlank()) {
+                                        Text(
+                                            text = "单号：$idStr",
+                                            color = PwMuted,
+                                            fontSize = 11.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                LiquidGlassBadge(text = statusText, accent = statusColor)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        actions = {
+            TextButton(onClick = onDismiss) {
+                Text("关闭", color = PwMuted)
+            }
+        }
+    )
+}
 
 @Composable
 private fun DeleteAccountConfirmDialog(
     onDismiss: () -> Unit,
     onDeleted: () -> Unit
 ) {
-    val app = LocalContext.current.applicationContext as PornWebApp
-    val c = app.container
     val context = LocalContext.current
+    val app = context.applicationContext as PornWebApp
+    val c = app.container
     val scope = rememberCoroutineScope()
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -333,66 +1345,104 @@ private fun DeleteAccountConfirmDialog(
         }
     }
 
-    AlertDialog(
+    LiquidGlassDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text("注销账户") },
-        text = {
-            Column {
+        title = "注销账户",
+        content = {
+            Text(
+                "此操作不可恢复。请输入当前密码以确认注销。",
+                color = PwMuted,
+                style = MaterialTheme.typography.bodySmall
+            )
+            Spacer(Modifier.height(12.dp))
+            LiquidGlassTextField(
+                value = password,
+                onValueChange = { password = it },
+                label = "当前密码",
+                enabled = !busy,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+            )
+            if (error != null) {
                 Text(
-                    "此操作不可恢复。请输入当前密码以确认注销。",
-                    color = PwMuted,
-                    style = MaterialTheme.typography.bodySmall
+                    error!!,
+                    color = PwDanger,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = 8.dp)
                 )
-                Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    label = { Text("当前密码") },
-                    singleLine = true,
-                    enabled = !busy,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (error != null) {
-                    Text(
-                        error!!,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(top = 8.dp)
-                    )
-                }
             }
         },
-        confirmButton = {
-            TextButton(
+        actions = {
+            TextButton(onClick = onDismiss, enabled = !busy) {
+                Text("取消", color = PwMuted)
+            }
+            LiquidGlassSecondaryButton(
                 onClick = { submit() },
                 enabled = !busy,
-                colors = ButtonDefaults.textButtonColors(
-                    contentColor = MaterialTheme.colorScheme.error
-                )
+                danger = true,
+                height = 40.dp,
+                contentPadding = PaddingValues(horizontal = 18.dp)
             ) {
                 if (busy) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = PwDanger
                     )
                 } else {
-                    Text("确认注销")
+                    Text("确认注销", color = PwDanger, style = MaterialTheme.typography.labelLarge)
                 }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !busy) {
-                Text("取消")
             }
         }
     )
 }
 
-@Composable
-private fun TextButtonLike(onClick: () -> Unit) {
-    androidx.compose.material3.TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-        Text("重新测试连接")
+private suspend fun computeImageCacheBytes(context: Context): Long = withContext(Dispatchers.IO) {
+    try {
+        val dir = File(context.cacheDir, "image_cache")
+        if (!dir.exists()) return@withContext 0L
+        dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+    } catch (_: Exception) {
+        0L
+    }
+}
+
+private fun formatBytes(bytes: Long): String {
+    if (bytes <= 0L) return "0 MB"
+    val kb = bytes / 1024.0
+    val mb = kb / 1024.0
+    return when {
+        mb >= 100.0 -> "%.0f MB".format(mb)
+        mb >= 1.0 -> "%.1f MB".format(mb)
+        else -> "%.0f KB".format(kb.coerceAtLeast(1.0))
+    }
+}
+
+private fun formatOrderAmount(amount: Double?): String {
+    if (amount == null) return "—"
+    val asLong = amount.toLong()
+    return if (amount == asLong.toDouble()) "$asLong" else "$amount"
+}
+
+/** ISO8601 → local `yyyy-MM-dd HH:mm` (Asia/Shanghai); fallback to substring. */
+private fun formatAccessExpiresAt(raw: String): String {
+    val trimmed = raw.trim()
+    if (trimmed.isEmpty()) return "—"
+    return try {
+        val instant = Instant.parse(trimmed)
+        val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+            .withZone(ZoneId.of("Asia/Shanghai"))
+        formatter.format(instant)
+    } catch (_: Exception) {
+        try {
+            when {
+                trimmed.length >= 19 && (trimmed[10] == 'T' || trimmed[10] == ' ') ->
+                    trimmed.substring(0, 19).replace('T', ' ').take(16)
+                trimmed.length >= 16 -> trimmed.take(16).replace('T', ' ')
+                else -> trimmed
+            }
+        } catch (_: Exception) {
+            trimmed
+        }
     }
 }

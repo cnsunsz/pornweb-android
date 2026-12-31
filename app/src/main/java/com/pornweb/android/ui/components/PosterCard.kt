@@ -1,23 +1,26 @@
 package com.pornweb.android.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -31,6 +34,7 @@ import coil.request.ImageRequest
 import com.pornweb.android.PornWebApp
 import com.pornweb.android.data.MediaItem
 import com.pornweb.android.ui.theme.PwAccent
+import com.pornweb.android.ui.theme.PwAccentGlow
 import com.pornweb.android.ui.theme.PwMuted
 import com.pornweb.android.ui.theme.PwPlaceholder
 import kotlin.math.floor
@@ -49,14 +53,57 @@ fun DurationBadge(durationSeconds: Double?, modifier: Modifier = Modifier) {
     val text = formatMediaDuration(durationSeconds) ?: return
     Text(
         text = text,
-        color = Color.White,
+        color = Color.White.copy(alpha = 0.95f),
         fontSize = 10.sp,
         fontWeight = FontWeight.SemiBold,
+        letterSpacing = 0.2.sp,
         modifier = modifier
-            .background(Color.Black.copy(alpha = 0.72f), RoundedCornerShape(4.dp))
-            .padding(horizontal = 5.dp, vertical = 2.dp)
+            .clip(CircleShape)
+            .background(Color(0xA60B0E17))
+            .border(0.65.dp, Color.White.copy(alpha = 0.24f), CircleShape)
+            .padding(horizontal = 7.dp, vertical = 2.dp)
     )
 }
+
+@Composable
+private fun GlassProgressBar(progress: Float, modifier: Modifier = Modifier) {
+    val clamped = progress.coerceIn(0.02f, 1f)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(3.5.dp)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.22f))
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxHeight()
+                .fillMaxWidth(clamped)
+                .clip(CircleShape)
+                .background(
+                    Brush.horizontalGradient(
+                        colors = listOf(PwAccent, PwAccentGlow)
+                    )
+                )
+        )
+    }
+}
+
+private val PosterRimBrush = Brush.linearGradient(
+    colors = listOf(
+        Color.White.copy(alpha = 0.26f),
+        Color.White.copy(alpha = 0.06f),
+        Color.White.copy(alpha = 0.14f)
+    )
+)
+
+private val PosterBottomVignette = Brush.verticalGradient(
+    colors = listOf(
+        Color.Transparent,
+        Color.Transparent,
+        Color(0x99060810)
+    )
+)
 
 @Composable
 fun PosterCard(
@@ -72,17 +119,21 @@ fun PosterCard(
     val app = LocalContext.current.applicationContext as PornWebApp
     val loader = app.container.imageLoader
     val context = LocalContext.current
+    val shape = RoundedCornerShape(14.dp)
+    val ratio = item.progressRatio()
     Column(
         modifier = modifier
             .width(width)
+            .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(aspectRatio)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(shape)
                 .background(PwPlaceholder)
+                .border(0.8.dp, PosterRimBrush, shape)
         ) {
             if (imageUrl.isNotBlank()) {
                 AsyncImage(
@@ -96,23 +147,28 @@ fun PosterCard(
                     modifier = Modifier.fillMaxSize()
                 )
             }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(PosterBottomVignette)
+            )
             if (showDuration) {
                 DurationBadge(
                     durationSeconds = item.duration,
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(6.dp)
+                        .padding(
+                            end = 6.dp,
+                            bottom = if (showProgress && ratio > 0f) 11.dp else 6.dp
+                        )
                 )
             }
-            if (showProgress && item.progressRatio() > 0f) {
-                LinearProgressIndicator(
-                    progress = { item.progressRatio() },
+            if (showProgress && ratio > 0f) {
+                GlassProgressBar(
+                    progress = ratio,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .height(3.dp),
-                    color = PwAccent,
-                    trackColor = PwPlaceholder.copy(alpha = 0.6f)
+                        .padding(horizontal = 7.dp, vertical = 5.dp)
                 )
             }
         }
@@ -121,14 +177,14 @@ fun PosterCard(
             style = MaterialTheme.typography.titleMedium,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp)
+            modifier = Modifier.padding(top = 7.dp, start = 2.dp, end = 2.dp)
         )
         if (item.year != null && item.year > 0) {
             Text(
                 text = item.year.toString(),
                 style = MaterialTheme.typography.bodySmall,
                 color = PwMuted,
-                modifier = Modifier.padding(start = 2.dp, end = 2.dp)
+                modifier = Modifier.padding(top = 1.dp, start = 2.dp, end = 2.dp)
             )
         }
     }
@@ -148,17 +204,21 @@ fun PosterGridCard(
     val app = LocalContext.current.applicationContext as PornWebApp
     val loader = app.container.imageLoader
     val context = LocalContext.current
+    val shape = RoundedCornerShape(14.dp)
+    val ratio = item.progressRatio()
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(aspectRatio)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(shape)
                 .background(PwPlaceholder)
+                .border(0.8.dp, PosterRimBrush, shape)
         ) {
             if (imageUrl.isNotBlank()) {
                 AsyncImage(
@@ -172,23 +232,28 @@ fun PosterGridCard(
                     modifier = Modifier.fillMaxSize()
                 )
             }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(PosterBottomVignette)
+            )
             if (showDuration) {
                 DurationBadge(
                     durationSeconds = item.duration,
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(5.dp)
+                        .padding(
+                            end = 5.dp,
+                            bottom = if (showProgress && ratio > 0f) 10.dp else 5.dp
+                        )
                 )
             }
-            if (showProgress && item.progressRatio() > 0f) {
-                LinearProgressIndicator(
-                    progress = { item.progressRatio() },
+            if (showProgress && ratio > 0f) {
+                GlassProgressBar(
+                    progress = ratio,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .height(3.dp),
-                    color = PwAccent,
-                    trackColor = PwPlaceholder.copy(alpha = 0.6f)
+                        .padding(horizontal = 6.dp, vertical = 5.dp)
                 )
             }
         }
@@ -197,7 +262,7 @@ fun PosterGridCard(
             style = MaterialTheme.typography.titleMedium,
             maxLines = titleMaxLines,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 5.dp, start = 1.dp, end = 1.dp)
+            modifier = Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp)
         )
     }
 }

@@ -1,27 +1,36 @@
 package com.pornweb.android.ui.library
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -31,21 +40,41 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.pornweb.android.PornWebApp
 import com.pornweb.android.data.FolderItem
 import com.pornweb.android.data.LibraryItem
 import com.pornweb.android.data.MediaItem
 import com.pornweb.android.ui.components.PosterGridCard
+import com.pornweb.android.ui.theme.LiquidDockBottomPadding
+import com.pornweb.android.ui.theme.LiquidGlassBadge
+import com.pornweb.android.ui.theme.LiquidGlassCard
+import com.pornweb.android.ui.theme.LiquidGlassDropdownMenu
+import com.pornweb.android.ui.theme.LiquidGlassPillChip
+import com.pornweb.android.ui.theme.LiquidGlassSegmentedControl
+import com.pornweb.android.ui.theme.LiquidGlassTopHeader
+import com.pornweb.android.ui.theme.PwAccent
+import com.pornweb.android.ui.theme.PwDanger
 import com.pornweb.android.ui.theme.PwMuted
+import com.pornweb.android.ui.theme.PwSurfaceHigh
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+
+private val librarySortOptions = listOf(
+    "newest" to "最新",
+    "title" to "标题",
+    "rating" to "评分",
+    "year" to "年份"
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -63,12 +92,17 @@ fun LibraryScreen(initialFolder: String?, onOpenMedia: (Long) -> Unit) {
     var genres by remember { mutableStateOf<List<String>>(emptyList()) }
     var folders by remember { mutableStateOf<List<FolderItem>>(emptyList()) }
     var libraries by remember { mutableStateOf<List<LibraryItem>>(emptyList()) }
-    var sortMenu by remember { mutableStateOf(false) }
     var genreMenu by remember { mutableStateOf(false) }
     var folderMenu by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val gridState = rememberLazyGridState()
+    val screenHaze = remember { HazeState() }
+    val pullState = rememberPullToRefreshState()
+    var headerHeightPx by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    val headerHeightDp = if (headerHeightPx > 0) with(density) { headerHeightPx.toDp() } else 168.dp
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val pageSize = 20
 
     suspend fun fetch(reset: Boolean) {
@@ -159,80 +193,87 @@ fun LibraryScreen(initialFolder: String?, onOpenMedia: (Long) -> Unit) {
         if (shouldLoadMore) fetch(false)
     }
 
-    val sortLabel = when (sort) {
-        "title" -> "标题"
-        "rating" -> "评分"
-        "year" -> "年份"
-        else -> "最新"
+    val genreOptions = remember(genres) {
+        listOf("" to "全部类型") + genres.map { it to it }
     }
-
-    PullToRefreshBox(isRefreshing = refreshing, onRefresh = {
-        scope.launch {
-            refreshing = true
-            try {
-                fetch(true)
-                loadMeta()
-            } finally {
-                refreshing = false
+    val folderOptions = remember(libraries, folders) {
+        buildList {
+            add("" to "全部目录")
+            libraries.forEach { lib ->
+                val p = lib.path.orEmpty()
+                if (p.isNotBlank()) add(p to lib.displayName())
+            }
+            folders.forEach { f ->
+                val p = f.folderPath()
+                if (p.isNotBlank() && none { it.first == p }) {
+                    add(p to f.displayName())
+                }
             }
         }
-    }) {
-        Column(Modifier.fillMaxSize()) {
-            Text("媒体库", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Box {
-                    FilterChip(selected = true, onClick = { sortMenu = true }, label = { Text(sortLabel) })
-                    DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
-                        listOf("newest" to "最新", "title" to "标题", "rating" to "评分", "year" to "年份").forEach { (k, v) ->
-                            DropdownMenuItem(text = { Text(v) }, onClick = { sort = k; sortMenu = false })
-                        }
+    }
+    val folderLabel = remember(folder, folderOptions) {
+        if (folder.isBlank()) "目录"
+        else folderOptions.firstOrNull { it.first == folder }?.second
+            ?: folder.substringAfterLast('/').ifBlank { folder }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        PullToRefreshBox(
+            isRefreshing = refreshing,
+            onRefresh = {
+                scope.launch {
+                    refreshing = true
+                    try {
+                        fetch(true)
+                        loadMeta()
+                    } finally {
+                        refreshing = false
                     }
                 }
-                Box {
-                    FilterChip(selected = genre.isNotBlank(), onClick = { genreMenu = true }, label = { Text(genre.ifBlank { "类型" }) })
-                    DropdownMenu(expanded = genreMenu, onDismissRequest = { genreMenu = false }) {
-                        DropdownMenuItem(text = { Text("全部类型") }, onClick = { genre = ""; genreMenu = false })
-                        genres.forEach { g ->
-                            DropdownMenuItem(text = { Text(g) }, onClick = { genre = g; genreMenu = false })
-                        }
-                    }
-                }
-                Box {
-                    val folderLabel = folder.substringAfterLast('/').ifBlank { folder.ifBlank { "目录" } }
-                    FilterChip(selected = folder.isNotBlank(), onClick = { folderMenu = true }, label = { Text(folderLabel, maxLines = 1) })
-                    DropdownMenu(expanded = folderMenu, onDismissRequest = { folderMenu = false }) {
-                        DropdownMenuItem(text = { Text("全部目录") }, onClick = { folder = ""; folderMenu = false })
-                        libraries.forEach { lib ->
-                            val p = lib.path.orEmpty()
-                            if (p.isNotBlank()) {
-                                DropdownMenuItem(text = { Text(lib.displayName()) }, onClick = { folder = p; folderMenu = false })
-                            }
-                        }
-                        folders.forEach { f ->
-                            DropdownMenuItem(text = { Text(f.displayName()) }, onClick = { folder = f.folderPath(); folderMenu = false })
-                        }
-                    }
-                }
-            }
-            if (error != null) {
-                Text(error!!, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
-            }
-            if (items.isEmpty() && !loading && !refreshing) {
-                Text("没有内容", color = PwMuted, modifier = Modifier.padding(16.dp))
-            }
+            },
+            state = pullState,
+            indicator = {
+                PullToRefreshDefaults.Indicator(
+                    state = pullState,
+                    isRefreshing = refreshing,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = headerHeightDp),
+                    containerColor = PwSurfaceHigh,
+                    color = PwAccent
+                )
+            },
+            modifier = Modifier
+                .fillMaxSize()
+                .hazeSource(state = screenHaze)
+        ) {
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 110.dp),
+                columns = GridCells.Adaptive(minSize = 112.dp),
                 state = gridState,
-                contentPadding = PaddingValues(12.dp),
+                contentPadding = PaddingValues(
+                    start = 14.dp,
+                    end = 14.dp,
+                    top = headerHeightDp + 12.dp,
+                    bottom = LiquidDockBottomPadding + navBottom
+                ),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
+                if (error != null) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        LiquidGlassCard(accentGlow = PwDanger) {
+                            Text(error!!, color = PwDanger, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+                if (items.isEmpty() && !loading && !refreshing && error == null) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        LiquidGlassCard(modifier = Modifier.padding(top = 12.dp)) {
+                            Text("没有符合条件的媒体内容", color = PwMuted, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
                 items(items, key = { it.mediaId() }) { item ->
                     PosterGridCard(item = item, imageUrl = c.resolveImage(item)) {
                         onOpenMedia(item.mediaId())
@@ -240,9 +281,99 @@ fun LibraryScreen(initialFolder: String?, onOpenMedia: (Long) -> Unit) {
                 }
                 if (loading && items.isNotEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator()
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(color = PwAccent)
                         }
+                    }
+                }
+            }
+        }
+
+        // Floating Liquid Glass Header with Sliding Sort Tabs + Filter Pills
+        LiquidGlassTopHeader(
+            hazeState = screenHaze,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .onSizeChanged { headerHeightPx = it.height }
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("媒体库", style = MaterialTheme.typography.headlineMedium)
+                    if (total > 0) {
+                        LiquidGlassBadge(text = "$total 部", accent = PwAccent)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                // iOS 26/27 sliding Liquid Glass sort segmented tabs
+                LiquidGlassSegmentedControl(
+                    options = librarySortOptions,
+                    selected = sort,
+                    onSelect = { sort = it }
+                )
+                Spacer(Modifier.height(10.dp))
+                // Frosted filter pill chips row
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box {
+                        LiquidGlassPillChip(
+                            label = genre.ifBlank { "类型" },
+                            selected = genre.isNotBlank(),
+                            leadingIcon = Icons.Outlined.Category,
+                            showDropdownArrow = true,
+                            onClick = { genreMenu = true }
+                        )
+                        LiquidGlassDropdownMenu(
+                            expanded = genreMenu,
+                            onDismissRequest = { genreMenu = false },
+                            items = genreOptions,
+                            selected = genre,
+                            onSelect = { genre = it }
+                        )
+                    }
+                    Box {
+                        LiquidGlassPillChip(
+                            label = folderLabel,
+                            selected = folder.isNotBlank(),
+                            leadingIcon = Icons.Outlined.Folder,
+                            showDropdownArrow = true,
+                            onClick = { folderMenu = true }
+                        )
+                        LiquidGlassDropdownMenu(
+                            expanded = folderMenu,
+                            onDismissRequest = { folderMenu = false },
+                            items = folderOptions,
+                            selected = folder,
+                            onSelect = { folder = it }
+                        )
+                    }
+                    if (genre.isNotBlank() || folder.isNotBlank()) {
+                        LiquidGlassPillChip(
+                            label = "重置",
+                            selected = false,
+                            leadingIcon = Icons.Rounded.Close,
+                            onClick = {
+                                genre = ""
+                                folder = ""
+                            }
+                        )
                     }
                 }
             }

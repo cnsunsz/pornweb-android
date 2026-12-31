@@ -5,20 +5,17 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,7 +32,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.pornweb.android.PornWebApp
 import com.pornweb.android.data.PaymentPlan
+import com.pornweb.android.ui.theme.LiquidGlassButton
+import com.pornweb.android.ui.theme.LiquidGlassDialog
+import com.pornweb.android.ui.theme.LiquidGlassSecondaryButton
+import com.pornweb.android.ui.theme.LiquidGlassSegmentedControl
 import com.pornweb.android.ui.theme.PwMuted
+import com.pornweb.android.ui.theme.PwOnBg
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -79,7 +81,7 @@ fun UsdtRenewSection(
 ) {
     UsdtRenewContent(
         onPaid = onPaid,
-        modifier = modifier.then(Modifier),
+        modifier = modifier,
         showTitle = true
     )
 }
@@ -89,11 +91,11 @@ fun UsdtRenewDialog(
     onDismiss: () -> Unit,
     onPaid: () -> Unit = {}
 ) {
-    var title by remember { mutableStateOf("USDT 续费") }
-    AlertDialog(
+    var title by remember { mutableStateOf("在线续费") }
+    LiquidGlassDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
+        title = title,
+        content = {
             UsdtRenewContent(
                 onPaid = {
                     onPaid()
@@ -104,8 +106,10 @@ fun UsdtRenewDialog(
                 onTitleChange = { title = it }
             )
         },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text("关闭") }
+        actions = {
+            TextButton(onClick = onDismiss) {
+                Text("关闭", color = PwMuted)
+            }
         }
     )
 }
@@ -258,7 +262,10 @@ private fun UsdtRenewContent(
     }
 
     val baseModifier = if (scrollable) {
-        modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+        modifier
+            .fillMaxWidth()
+            .heightIn(max = 420.dp)
+            .verticalScroll(rememberScrollState())
     } else {
         modifier.fillMaxWidth()
     }
@@ -268,40 +275,29 @@ private fun UsdtRenewContent(
     Column(modifier = baseModifier) {
         if (showTitle) {
             Text(title, style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(4.dp))
         }
         Text(
             renewBlurb(methods, selectedMethod),
             color = PwMuted,
             style = MaterialTheme.typography.bodySmall
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
 
         if (showMethodPicker && !loading) {
-            Text("支付方式", style = MaterialTheme.typography.labelLarge)
-            Spacer(Modifier.height(4.dp))
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                if (METHOD_USDT in methods) {
-                    FilterChip(
-                        selected = selectedMethod == METHOD_USDT,
-                        onClick = { selectedMethod = METHOD_USDT },
-                        label = { Text("USDT") },
-                        enabled = orderingPlanId == null
-                    )
-                }
-                if (METHOD_PAYPAL in methods) {
-                    FilterChip(
-                        selected = selectedMethod == METHOD_PAYPAL,
-                        onClick = { selectedMethod = METHOD_PAYPAL },
-                        label = { Text("PayPal") },
-                        enabled = orderingPlanId == null
-                    )
-                }
+            val methodOptions = buildList {
+                if (METHOD_USDT in methods) add(METHOD_USDT to "USDT (TRC20)")
+                if (METHOD_PAYPAL in methods) add(METHOD_PAYPAL to "PayPal")
             }
-            Spacer(Modifier.height(8.dp))
+            if (methodOptions.size > 1) {
+                LiquidGlassSegmentedControl(
+                    options = methodOptions,
+                    selected = selectedMethod,
+                    onSelect = { selectedMethod = it },
+                    enabled = orderingPlanId == null
+                )
+                Spacer(Modifier.height(12.dp))
+            }
         }
 
         when {
@@ -328,43 +324,48 @@ private fun UsdtRenewContent(
                     style = MaterialTheme.typography.bodySmall
                 )
                 Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = { loadPlans() }, modifier = Modifier.fillMaxWidth()) {
-                    Text("重试")
+                LiquidGlassSecondaryButton(
+                    onClick = { loadPlans() },
+                    height = 42.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("重试", color = PwOnBg, style = MaterialTheme.typography.labelLarge)
                 }
             }
             else -> {
-                val amountCurrency = if (selectedMethod == METHOD_PAYPAL && currency.equals("USDT", true)) {
-                    // Server may still report USDT currency for plans; PayPal checkout uses its own currency.
-                    currency
-                } else {
-                    currency
-                }
-                plans.forEach { plan ->
-                    val planId = plan.id.orEmpty()
-                    val days = plan.days ?: 0
-                    val amount = plan.amount
-                    val amountLabel = formatAmount(amount)
-                    val methodTag = if (showMethodPicker) {
-                        if (selectedMethod == METHOD_PAYPAL) " · PayPal" else " · USDT"
-                    } else {
-                        ""
-                    }
-                    val label = "$planId · ${days}天 · $amountLabel $amountCurrency$methodTag"
-                    val busy = orderingPlanId != null
-                    Spacer(Modifier.height(6.dp))
-                    Button(
-                        onClick = { createOrder(plan, selectedMethod) },
-                        enabled = !busy && planId.isNotBlank(),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        if (orderingPlanId == planId) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.onPrimary
-                            )
+                val amountCurrency = currency
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    plans.forEach { plan ->
+                        val planId = plan.id.orEmpty()
+                        val days = plan.days ?: 0
+                        val amountLabel = formatAmount(plan.amount)
+                        val methodTag = if (showMethodPicker) {
+                            if (selectedMethod == METHOD_PAYPAL) " · PayPal" else " · USDT"
                         } else {
-                            Text(label)
+                            ""
+                        }
+                        val label = "$planId · ${days}天 · $amountLabel $amountCurrency$methodTag"
+                        val busy = orderingPlanId != null
+                        LiquidGlassButton(
+                            onClick = { createOrder(plan, selectedMethod) },
+                            enabled = !busy && planId.isNotBlank(),
+                            height = 44.dp,
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            if (orderingPlanId == planId) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onPrimary
+                                )
+                            } else {
+                                Text(
+                                    label,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            }
                         }
                     }
                 }
@@ -372,7 +373,7 @@ private fun UsdtRenewContent(
         }
 
         if (statusText != null) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
             Text(
                 statusText!!,
                 color = PwMuted,

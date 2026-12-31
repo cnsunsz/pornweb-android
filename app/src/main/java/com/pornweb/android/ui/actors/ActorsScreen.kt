@@ -1,32 +1,41 @@
 package com.pornweb.android.ui.actors
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -34,16 +43,33 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.pornweb.android.PornWebApp
 import com.pornweb.android.data.ActorItem
+import com.pornweb.android.ui.theme.LiquidDockBottomPadding
+import com.pornweb.android.ui.theme.LiquidGlassBadge
+import com.pornweb.android.ui.theme.LiquidGlassCard
+import com.pornweb.android.ui.theme.LiquidGlassSearchBar
+import com.pornweb.android.ui.theme.LiquidGlassTopHeader
+import com.pornweb.android.ui.theme.PwAccent
+import com.pornweb.android.ui.theme.PwDanger
 import com.pornweb.android.ui.theme.PwMuted
+import com.pornweb.android.ui.theme.PwOnBg
 import com.pornweb.android.ui.theme.PwPlaceholder
+import com.pornweb.android.ui.theme.PwSurfaceHigh
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -57,13 +83,18 @@ fun ActorsScreen(onOpenActor: (String) -> Unit) {
     var loading by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var reloadKey by remember { mutableStateOf(0) }
+    var reloadKey by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
+    val screenHaze = remember { HazeState() }
+    val pullState = rememberPullToRefreshState()
+    var headerHeightPx by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    val headerHeightDp = if (headerHeightPx > 0) with(density) { headerHeightPx.toDp() } else 132.dp
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     LaunchedEffect(query, reloadKey) {
         val q = query.trim()
         if (reloadKey == 0 || q.isNotEmpty()) {
-            // debounce search; initial / pull-refresh still waits briefly when query empty
             delay(300)
         }
         loading = true
@@ -80,56 +111,73 @@ fun ActorsScreen(onOpenActor: (String) -> Unit) {
         }
     }
 
-    PullToRefreshBox(
-        isRefreshing = refreshing,
-        onRefresh = {
-            scope.launch {
-                refreshing = true
-                reloadKey++
-            }
-        }
-    ) {
-        Column(Modifier.fillMaxSize()) {
-            Text(
-                "演员",
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.padding(16.dp, 12.dp, 16.dp, 8.dp)
-            )
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                singleLine = true,
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                placeholder = { Text("搜索演员…") }
-            )
+    Box(modifier = Modifier.fillMaxSize()) {
+        PullToRefreshBox(
+            isRefreshing = refreshing,
+            onRefresh = {
+                scope.launch {
+                    refreshing = true
+                    reloadKey++
+                }
+            },
+            state = pullState,
+            indicator = {
+                PullToRefreshDefaults.Indicator(
+                    state = pullState,
+                    isRefreshing = refreshing,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = headerHeightDp),
+                    containerColor = PwSurfaceHigh,
+                    color = PwAccent
+                )
+            },
+            modifier = Modifier
+                .fillMaxSize()
+                .hazeSource(state = screenHaze)
+        ) {
             when {
                 loading && items.isEmpty() && !refreshing -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
+                        CircularProgressIndicator(color = PwAccent)
                     }
                 }
                 error != null && items.isEmpty() -> {
-                    Text(
-                        error!!,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(16.dp)
-                    )
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .padding(top = headerHeightDp + 16.dp, start = 16.dp, end = 16.dp)
+                    ) {
+                        LiquidGlassCard(accentGlow = PwDanger, modifier = Modifier.fillMaxWidth()) {
+                            Text(error!!, color = PwDanger, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
                 }
                 items.isEmpty() && !loading -> {
-                    Text(
-                        if (query.isBlank()) "暂无演员" else "没有匹配的演员",
-                        color = PwMuted,
-                        modifier = Modifier.padding(16.dp)
-                    )
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .padding(top = headerHeightDp + 16.dp, start = 16.dp, end = 16.dp)
+                    ) {
+                        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                if (query.isBlank()) "暂无演员" else "没有匹配的演员",
+                                color = PwMuted,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                    }
                 }
                 else -> LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 110.dp),
-                    contentPadding = PaddingValues(12.dp),
+                    columns = GridCells.Adaptive(minSize = 112.dp),
+                    contentPadding = PaddingValues(
+                        start = 14.dp,
+                        end = 14.dp,
+                        top = headerHeightDp + 12.dp,
+                        bottom = LiquidDockBottomPadding + navBottom
+                    ),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
                     items(items, key = { it.displayName() }) { actor ->
@@ -143,6 +191,36 @@ fun ActorsScreen(onOpenActor: (String) -> Unit) {
                         )
                     }
                 }
+            }
+        }
+
+        LiquidGlassTopHeader(
+            hazeState = screenHaze,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .onSizeChanged { headerHeightPx = it.height }
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("演员", style = MaterialTheme.typography.headlineMedium)
+                    if (items.isNotEmpty()) {
+                        LiquidGlassBadge(text = "${items.size} 位", accent = PwAccent)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                LiquidGlassSearchBar(
+                    query = query,
+                    onQueryChange = { query = it },
+                    placeholder = "搜索演员…"
+                )
             }
         }
     }
@@ -160,17 +238,31 @@ fun ActorPosterCard(
     val context = LocalContext.current
     var loadFailed by remember(imageUrl) { mutableStateOf(false) }
     val showImage = imageUrl.isNotBlank() && !loadFailed
+    val shape = RoundedCornerShape(16.dp)
+
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .clip(shape)
             .clickable(onClick = onClick)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
-                .clip(RoundedCornerShape(8.dp))
-                .background(PwPlaceholder),
+                .clip(shape)
+                .background(PwPlaceholder)
+                .border(
+                    width = 0.85.dp,
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.28f),
+                            Color.White.copy(alpha = 0.06f),
+                            Color.White.copy(alpha = 0.16f)
+                        )
+                    ),
+                    shape = shape
+                ),
             contentAlignment = Alignment.Center
         ) {
             if (showImage) {
@@ -190,22 +282,45 @@ fun ActorPosterCard(
                     Icons.Default.Person,
                     contentDescription = null,
                     tint = PwMuted,
-                    modifier = Modifier.fillMaxWidth(0.45f).aspectRatio(1f)
+                    modifier = Modifier
+                        .fillMaxWidth(0.45f)
+                        .aspectRatio(1f)
                 )
             }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                Color.Transparent,
+                                Color(0x88060810)
+                            )
+                        )
+                    )
+            )
+            Text(
+                text = "${actor.workCount()} 部",
+                color = Color.White.copy(alpha = 0.94f),
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(6.dp)
+                    .clip(CircleShape)
+                    .background(Color(0x9E0B0E17))
+                    .border(0.65.dp, Color.White.copy(alpha = 0.24f), CircleShape)
+                    .padding(horizontal = 7.dp, vertical = 2.dp)
+            )
         }
         Text(
             text = actor.displayName(),
             style = MaterialTheme.typography.titleMedium,
+            color = PwOnBg,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp)
-        )
-        Text(
-            text = "${actor.workCount()} 部",
-            style = MaterialTheme.typography.bodySmall,
-            color = PwMuted,
-            modifier = Modifier.padding(start = 2.dp, end = 2.dp)
         )
     }
 }

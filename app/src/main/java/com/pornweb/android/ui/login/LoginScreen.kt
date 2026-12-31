@@ -3,19 +3,19 @@ package com.pornweb.android.ui.login
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -23,12 +23,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -41,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -52,10 +51,15 @@ import com.pornweb.android.PornWebApp
 import com.pornweb.android.data.LoginRequest
 import com.pornweb.android.data.RegisterRequest
 import com.pornweb.android.ui.components.BrandLogo
+import com.pornweb.android.ui.theme.LiquidGlassButton
+import com.pornweb.android.ui.theme.LiquidGlassSegmentedControl
+import com.pornweb.android.ui.theme.LiquidGlassTextField
 import com.pornweb.android.ui.theme.PwAccent
-import com.pornweb.android.ui.theme.PwBg
+import com.pornweb.android.ui.theme.PwDanger
 import com.pornweb.android.ui.theme.PwMuted
-import com.pornweb.android.ui.theme.PwSurface
+import com.pornweb.android.ui.theme.liquidGlass
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
 
 @Composable
@@ -75,9 +79,10 @@ fun LoginScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val bgHaze = remember { HazeState() }
 
     val cardAlpha = remember { Animatable(0f) }
-    val cardOffsetY = remember { Animatable(14f) }
+    val cardOffsetY = remember { Animatable(18f) }
     LaunchedEffect(Unit) {
         launch {
             cardAlpha.animateTo(
@@ -144,32 +149,50 @@ fun LoginScreen(
         }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(PwBg)
-    ) {
-        // Subtle amber radial glow behind the card
-        Box(
-            Modifier
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Luminous refractive orbs behind the frosted glass card
+        Canvas(
+            modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            PwAccent.copy(alpha = 0.16f),
-                            PwAccent.copy(alpha = 0.06f),
-                            Color.Transparent
-                        ),
-                        radius = 900f
-                    )
-                )
-        )
+                .hazeSource(state = bgHaze)
+        ) {
+            val w = size.width
+            val h = size.height
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        PwAccent.copy(alpha = 0.30f),
+                        PwAccent.copy(alpha = 0.08f),
+                        Color.Transparent
+                    ),
+                    center = Offset(w * 0.22f, h * 0.26f),
+                    radius = w * 0.65f
+                ),
+                radius = w * 0.65f,
+                center = Offset(w * 0.22f, h * 0.26f)
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFF3B82F6).copy(alpha = 0.26f),
+                        Color(0xFF6366F1).copy(alpha = 0.08f),
+                        Color.Transparent
+                    ),
+                    center = Offset(w * 0.82f, h * 0.72f),
+                    radius = w * 0.70f
+                ),
+                radius = w * 0.70f,
+                center = Offset(w * 0.82f, h * 0.72f)
+            )
+        }
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .systemBarsPadding()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(24.dp),
+                .padding(horizontal = 22.dp, vertical = 24.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -178,42 +201,58 @@ fun LoginScreen(
                     .fillMaxWidth()
                     .alpha(cardAlpha.value)
                     .offset(y = cardOffsetY.value.dp)
-                    .background(PwSurface, RoundedCornerShape(10.dp))
-                    .border(1.dp, Color(0xFF2A2A2A), RoundedCornerShape(10.dp))
-                    .padding(horizontal = 28.dp, vertical = 32.dp),
+                    .liquidGlass(
+                        shape = RoundedCornerShape(28.dp),
+                        hazeState = bgHaze,
+                        blurRadius = 32.dp,
+                        tint = Color(0xFF131826),
+                        tintAlpha = 0.56f,
+                        borderWidth = 1.dp,
+                        elevation = 24.dp
+                    )
+                    .padding(horizontal = 24.dp, vertical = 28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 BrandLogo(size = 40.dp, breathe = true)
                 Text(
-                    if (registerMode) "创建账户" else "登录媒体库",
-                    style = MaterialTheme.typography.bodyMedium,
+                    if (registerMode) "创建您的私人媒体账户" else "登录私人媒体库",
+                    style = MaterialTheme.typography.bodySmall,
                     color = PwMuted,
-                    modifier = Modifier.padding(top = 16.dp)
+                    modifier = Modifier.padding(top = 12.dp)
                 )
-                Spacer(Modifier.height(24.dp))
-                OutlinedTextField(
+                Spacer(Modifier.height(18.dp))
+
+                // Sliding Liquid Glass Login / Register Tab Switcher
+                LiquidGlassSegmentedControl(
+                    options = listOf(false to "登录", true to "注册"),
+                    selected = registerMode,
+                    onSelect = { wantRegister ->
+                        if (wantRegister != registerMode) onToggleRegister()
+                    }
+                )
+
+                Spacer(Modifier.height(20.dp))
+                LiquidGlassTextField(
                     value = username,
                     onValueChange = { username = it },
-                    label = { Text("用户名") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    label = "用户名",
+                    enabled = !busy
                 )
                 if (registerMode) {
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
+                    Spacer(Modifier.height(10.dp))
+                    LiquidGlassTextField(
                         value = email,
                         onValueChange = { email = it },
-                        label = { Text("邮箱") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                        modifier = Modifier.fillMaxWidth()
+                        label = "邮箱",
+                        enabled = !busy,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
                     )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
+                    Spacer(Modifier.height(10.dp))
+                    LiquidGlassTextField(
                         value = inviteCode,
                         onValueChange = { inviteCode = it },
-                        label = { Text("授权码（可选）") },
-                        singleLine = true,
+                        label = "授权码（可选）",
+                        enabled = !busy,
                         visualTransformation = if (inviteVisible) {
                             VisualTransformation.None
                         } else {
@@ -227,12 +266,12 @@ fun LoginScreen(
                                     } else {
                                         Icons.Filled.Visibility
                                     },
-                                    contentDescription = if (inviteVisible) "隐藏授权码" else "显示授权码"
+                                    contentDescription = if (inviteVisible) "隐藏授权码" else "显示授权码",
+                                    tint = PwMuted
                                 )
                             }
                         },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        modifier = Modifier.fillMaxWidth()
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
                     )
                     Text(
                         "无码可注册但需付费或填码解锁；有码按天数开通。无连字符大小写均可",
@@ -240,39 +279,49 @@ fun LoginScreen(
                         color = PwMuted,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 4.dp)
+                            .padding(top = 5.dp, start = 4.dp)
                     )
                 }
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
+                Spacer(Modifier.height(10.dp))
+                LiquidGlassTextField(
                     value = password,
                     onValueChange = { password = it },
-                    label = { Text("密码") },
-                    singleLine = true,
+                    label = "密码",
+                    enabled = !busy,
                     visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    modifier = Modifier.fillMaxWidth()
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
                 )
-                Spacer(Modifier.height(16.dp))
-                Button(onClick = { submit() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                    if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                    else Text(if (registerMode) "注册并登录" else "登录")
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        if (registerMode) "已有账户？" else "没有账户？",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    TextButton(onClick = onToggleRegister) {
-                        Text(if (registerMode) "去登录" else "注册")
+                Spacer(Modifier.height(20.dp))
+                LiquidGlassButton(
+                    onClick = { submit() },
+                    enabled = !busy,
+                    height = 48.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    if (busy) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary
+                        )
+                    } else {
+                        Text(
+                            if (registerMode) "注册并登录" else "登录",
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            style = MaterialTheme.typography.labelLarge
+                        )
                     }
                 }
-                TextButton(onClick = onChangeServer) { Text("重新连接") }
+                Spacer(Modifier.height(8.dp))
+                TextButton(onClick = onChangeServer, enabled = !busy) {
+                    Text("重新连接服务器", color = PwMuted)
+                }
                 if (error != null) {
                     Text(
                         error!!,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall
+                        color = PwDanger,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 6.dp)
                     )
                 }
             }

@@ -1,6 +1,8 @@
 package com.pornweb.android.ui.connect
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -8,9 +10,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -22,12 +27,22 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.pornweb.android.PornWebApp
 import com.pornweb.android.data.ServerStore
 import com.pornweb.android.ui.components.BrandLogo
+import com.pornweb.android.ui.theme.LiquidGlassBadge
+import com.pornweb.android.ui.theme.LiquidGlassButton
+import com.pornweb.android.ui.theme.PwAccent
+import com.pornweb.android.ui.theme.PwAccentGlow
 import com.pornweb.android.ui.theme.PwMuted
+import com.pornweb.android.ui.theme.liquidGlass
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
 
 @Composable
@@ -37,6 +52,7 @@ fun ServerConnectScreen(onConnected: () -> Unit) {
     var message by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val bgHaze = remember { HazeState() }
 
     fun run(connectAfter: Boolean) {
         scope.launch {
@@ -63,33 +79,108 @@ fun ServerConnectScreen(onConnected: () -> Unit) {
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        BrandLogo(size = 36.dp, breathe = false)
-        Text("连接媒体服务器", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 12.dp))
-        Spacer(Modifier.height(12.dp))
-        Text(
-            "服务器：web.cnsz.kdns.fr",
-            color = PwMuted,
-            style = MaterialTheme.typography.bodySmall
-        )
-        Spacer(Modifier.height(28.dp))
-        Button(
-            onClick = { run(true) },
-            enabled = !busy,
-            modifier = Modifier.fillMaxWidth()
+    Box(modifier = Modifier.fillMaxSize()) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .hazeSource(state = bgHaze)
         ) {
-            if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-            else Text("连接")
+            val w = size.width
+            val h = size.height
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        PwAccent.copy(alpha = 0.28f),
+                        PwAccent.copy(alpha = 0.06f),
+                        Color.Transparent
+                    ),
+                    center = Offset(w * 0.78f, h * 0.30f),
+                    radius = w * 0.68f
+                ),
+                radius = w * 0.68f,
+                center = Offset(w * 0.78f, h * 0.30f)
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFF3B82F6).copy(alpha = 0.24f),
+                        Color.Transparent
+                    ),
+                    center = Offset(w * 0.22f, h * 0.70f),
+                    radius = w * 0.65f
+                ),
+                radius = w * 0.65f,
+                center = Offset(w * 0.22f, h * 0.70f)
+            )
         }
-        if (message != null) {
-            Text(message!!, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 16.dp))
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .systemBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(24.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .liquidGlass(
+                        shape = RoundedCornerShape(28.dp),
+                        hazeState = bgHaze,
+                        blurRadius = 32.dp,
+                        tint = Color(0xFF131826),
+                        tintAlpha = 0.56f,
+                        borderWidth = 1.dp,
+                        elevation = 24.dp
+                    )
+                    .padding(horizontal = 24.dp, vertical = 32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                BrandLogo(size = 38.dp, breathe = true)
+                Text(
+                    "连接媒体服务器",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = PwMuted,
+                    modifier = Modifier.padding(top = 14.dp)
+                )
+                Spacer(Modifier.height(14.dp))
+                LiquidGlassBadge(
+                    text = "web.cnsz.kdns.fr",
+                    accent = PwAccentGlow,
+                    leadingIcon = Icons.Rounded.Dns
+                )
+                Spacer(Modifier.height(26.dp))
+                LiquidGlassButton(
+                    onClick = { run(true) },
+                    enabled = !busy,
+                    height = 48.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    if (busy) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary
+                        )
+                    } else {
+                        Text(
+                            "连接服务器",
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                }
+                if (message != null) {
+                    Text(
+                        message!!,
+                        color = PwMuted,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 14.dp)
+                    )
+                }
+            }
         }
     }
 }

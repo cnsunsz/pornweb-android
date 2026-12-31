@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="pw_bg">#FF050505</color>
-    <color name="pw_accent">#FFFFA31A</color>
-    <color name="ic_launcher_background">#FF111111</color>
+    <color name="pw_bg">#FF06070B</color>
+    <color name="pw_accent">#FFFFAA2B</color>
+    <color name="ic_launcher_background">#FF0B0D14</color>
 </resources>

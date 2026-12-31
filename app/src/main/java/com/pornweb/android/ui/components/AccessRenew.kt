@@ -1,28 +1,25 @@
 package com.pornweb.android.ui.components
 
 import android.widget.Toast
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,7 +30,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -43,7 +39,15 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.pornweb.android.PornWebApp
 import com.pornweb.android.data.User
+import com.pornweb.android.ui.theme.LiquidGlassButton
+import com.pornweb.android.ui.theme.LiquidGlassCard
+import com.pornweb.android.ui.theme.LiquidGlassDialog
+import com.pornweb.android.ui.theme.LiquidGlassSecondaryButton
+import com.pornweb.android.ui.theme.LiquidGlassTextField
+import com.pornweb.android.ui.theme.PwDanger
 import com.pornweb.android.ui.theme.PwMuted
+import com.pornweb.android.ui.theme.PwOnBg
+import com.pornweb.android.ui.theme.PwWarning
 import kotlinx.coroutines.launch
 
 @Composable
@@ -58,7 +62,7 @@ fun AccessStatusBanner(
     val soon = user.accessExpiringSoon()
     if (!expired && !soon) return
 
-    val bg = if (expired) Color(0xFF4A1515) else Color(0xFF3D2E0A)
+    val glow = if (expired) PwDanger else PwWarning
     val title = if (expired) {
         "授权已过期"
     } else {
@@ -66,37 +70,77 @@ fun AccessStatusBanner(
         "授权即将到期（剩余 $days 天）"
     }
     val subtitle = if (expired) {
-        "媒体无法播放，请使用新的授权码续期"
+        "媒体无法播放，请使用新的授权码或在线续期"
     } else {
-        "建议尽快续期，以免影响观看"
+        "建议尽快续期，以免影响正常观看"
     }
 
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(bg)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    LiquidGlassCard(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        accentGlow = glow,
+        contentPadding = PaddingValues(14.dp)
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
-            Text(subtitle, color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodySmall)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.WarningAmber,
+                contentDescription = null,
+                tint = glow,
+                modifier = Modifier.size(22.dp)
+            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    title,
+                    color = PwOnBg,
+                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    subtitle,
+                    color = Color.White.copy(alpha = 0.78f),
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
         }
-        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Button(onClick = onRenew) {
-                Text(if (expired) "授权码续期" else "授权码续期")
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            LiquidGlassButton(
+                onClick = onRenew,
+                height = 38.dp,
+                contentPadding = PaddingValues(horizontal = 14.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    "授权码续期",
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    style = MaterialTheme.typography.labelLarge
+                )
             }
             if (onUsdtRenew != null) {
-                OutlinedButton(onClick = onUsdtRenew) {
-                    Text("在线续费")
+                LiquidGlassSecondaryButton(
+                    onClick = onUsdtRenew,
+                    height = 38.dp,
+                    contentPadding = PaddingValues(horizontal = 14.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        "在线续费",
+                        color = PwOnBg,
+                        style = MaterialTheme.typography.labelLarge
+                    )
                 }
             }
         }
     }
 }
-
 
 @Composable
 fun AccessRenewForm(
@@ -135,38 +179,37 @@ fun AccessRenewForm(
         }
     }
 
-    Column(modifier = modifier.fillMaxWidth().padding(top = 12.dp)) {
+    Column(modifier = modifier.fillMaxWidth()) {
         Text("授权码续期", style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
         Text(
             "输入管理员发放的授权码以续期访问权限（未到期也可续）",
             color = PwMuted,
             style = MaterialTheme.typography.bodySmall
         )
-        Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        Spacer(Modifier.height(10.dp))
+        LiquidGlassTextField(
             value = code,
             onValueChange = { code = it },
-            label = { Text("授权码") },
-            singleLine = true,
+            label = "授权码",
             enabled = !busy,
             visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
             trailingIcon = {
                 IconButton(onClick = { visible = !visible }) {
                     Icon(
                         imageVector = if (visible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                        contentDescription = if (visible) "隐藏授权码" else "显示授权码"
+                        contentDescription = if (visible) "隐藏授权码" else "显示授权码",
+                        tint = PwMuted
                     )
                 }
             },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            modifier = Modifier.fillMaxWidth()
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
         )
         Text(
             "无连字符大小写均可",
             color = PwMuted,
             style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(top = 4.dp)
+            modifier = Modifier.padding(top = 5.dp, start = 4.dp)
         )
         if (error != null) {
             Text(
@@ -176,10 +219,11 @@ fun AccessRenewForm(
                 modifier = Modifier.padding(top = 8.dp)
             )
         }
-        Spacer(Modifier.height(8.dp))
-        Button(
+        Spacer(Modifier.height(12.dp))
+        LiquidGlassButton(
             onClick = { submit() },
             enabled = !busy,
+            height = 44.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
             if (busy) {
@@ -189,7 +233,11 @@ fun AccessRenewForm(
                     color = MaterialTheme.colorScheme.onPrimary
                 )
             } else {
-                Text("提交续期")
+                Text(
+                    "提交续期",
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    style = MaterialTheme.typography.labelLarge
+                )
             }
         }
     }
@@ -233,69 +281,80 @@ fun AccessRenewDialog(
         }
     }
 
-    AlertDialog(
+    LiquidGlassDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text("授权续期") },
-        text = {
-            Column {
+        title = "授权续期",
+        content = {
+            Text(
+                "输入管理员发放的授权码以续期访问权限",
+                color = PwMuted,
+                style = MaterialTheme.typography.bodySmall
+            )
+            Spacer(Modifier.height(12.dp))
+            LiquidGlassTextField(
+                value = code,
+                onValueChange = { code = it },
+                label = "授权码",
+                enabled = !busy,
+                visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    IconButton(onClick = { visible = !visible }) {
+                        Icon(
+                            imageVector = if (visible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                            contentDescription = if (visible) "隐藏授权码" else "显示授权码",
+                            tint = PwMuted
+                        )
+                    }
+                },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+            )
+            Text(
+                "无连字符大小写均可",
+                color = PwMuted,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(top = 5.dp, start = 4.dp)
+            )
+            if (error != null) {
                 Text(
-                    "输入管理员发放的授权码以续期访问权限",
-                    color = PwMuted,
-                    style = MaterialTheme.typography.bodySmall
-                )
-                Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = code,
-                    onValueChange = { code = it },
-                    label = { Text("授权码") },
-                    singleLine = true,
-                    enabled = !busy,
-                    visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
-                    trailingIcon = {
-                        IconButton(onClick = { visible = !visible }) {
-                            Icon(
-                                imageVector = if (visible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                                contentDescription = if (visible) "隐藏授权码" else "显示授权码"
-                            )
-                        }
-                    },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Text(
-                    "无连字符大小写均可",
-                    color = PwMuted,
+                    error!!,
+                    color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(top = 4.dp)
+                    modifier = Modifier.padding(top = 8.dp)
                 )
-                if (error != null) {
+            }
+        },
+        actions = {
+            if (onUsdtRenew != null) {
+                TextButton(
+                    onClick = {
+                        onDismiss()
+                        onUsdtRenew()
+                    },
+                    enabled = !busy
+                ) { Text("在线续费", color = PwMuted) }
+            }
+            TextButton(onClick = onDismiss, enabled = !busy) {
+                Text("取消", color = PwMuted)
+            }
+            LiquidGlassButton(
+                onClick = { submit() },
+                enabled = !busy,
+                height = 40.dp,
+                contentPadding = PaddingValues(horizontal = 20.dp)
+            ) {
+                if (busy) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                } else {
                     Text(
-                        error!!,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(top = 8.dp)
+                        "续期",
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        style = MaterialTheme.typography.labelLarge
                     )
                 }
-            }
-        },
-        confirmButton = {
-            Button(onClick = { submit() }, enabled = !busy) {
-                if (busy) CircularProgressIndicator(modifier = Modifier.padding(0.dp).then(Modifier), strokeWidth = 2.dp)
-                else Text("续期")
-            }
-        },
-        dismissButton = {
-            Row {
-                if (onUsdtRenew != null) {
-                    TextButton(
-                        onClick = {
-                            onDismiss()
-                            onUsdtRenew()
-                        },
-                        enabled = !busy
-                    ) { Text("在线续费") }
-                }
-                TextButton(onClick = onDismiss, enabled = !busy) { Text("取消") }
             }
         }
     )
@@ -309,19 +368,53 @@ fun AccessExpiredErrorPanel(
     onUsdtRenew: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier = modifier.padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+    LiquidGlassCard(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp),
+        accentGlow = PwDanger,
+        contentPadding = PaddingValues(20.dp)
     ) {
-        Text(
-            message,
-            color = MaterialTheme.colorScheme.error,
-            style = MaterialTheme.typography.bodyMedium
-        )
-        OutlinedButton(onClick = onRenew) { Text("使用授权码续期") }
-        if (onUsdtRenew != null) {
-            OutlinedButton(onClick = onUsdtRenew) { Text("在线续费") }
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.WarningAmber,
+                contentDescription = null,
+                tint = PwDanger,
+                modifier = Modifier.size(30.dp)
+            )
+            Text(
+                message,
+                color = PwOnBg,
+                style = MaterialTheme.typography.bodyMedium
+            )
+            LiquidGlassButton(
+                onClick = onRenew,
+                height = 44.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    "使用授权码续期",
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+            if (onUsdtRenew != null) {
+                LiquidGlassSecondaryButton(
+                    onClick = onUsdtRenew,
+                    height = 44.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        "在线续费",
+                        color = PwOnBg,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+            }
         }
     }
 }

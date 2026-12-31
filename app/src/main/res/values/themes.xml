@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.PornWeb" parent="android:Theme.Material.NoActionBar">
-        <item name="android:statusBarColor">#FF050505</item>
-        <item name="android:navigationBarColor">#FF050505</item>
-        <item name="android:windowBackground">#FF050505</item>
-        <item name="android:colorPrimary">#FFFFA31A</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowBackground">#FF06070B</item>
+        <item name="android:colorPrimary">#FFFFAA2B</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
 </resources>
