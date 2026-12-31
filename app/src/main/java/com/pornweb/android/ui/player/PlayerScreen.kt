@@ -194,6 +194,8 @@ fun PlayerScreen(
     // Manifest also uses fullSensor — player must rotate freely for MX bottom-bar chrome.
     DisposableEffect(Unit) {
         val prev = activity.requestedOrientation
+        val prevVolumeStream = activity.volumeControlStream
+        activity.volumeControlStream = AudioManager.STREAM_MUSIC
         activity.requestedOrientation = if (prefs.startLandscape) {
             ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         } else {
@@ -208,6 +210,7 @@ fun PlayerScreen(
                 } else {
                     prev
                 }
+            activity.volumeControlStream = prevVolumeStream
             activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
     }
@@ -279,9 +282,6 @@ private fun PlayerBody(
     val url = remember(id, part, c.tokenStore.token, c.serverStore.baseUrl) { c.streamUrl(id, part) }
     val token = c.tokenStore.token.orEmpty()
     val startMsState = rememberUpdatedState(startPositionMs)
-    val audioManager = remember {
-        context.getSystemService(android.content.Context.AUDIO_SERVICE) as AudioManager
-    }
 
     var subtitleTracks by remember { mutableStateOf<List<SubtitleTrack>>(emptyList()) }
     var subtitleTracksLoading by remember { mutableStateOf(false) }
@@ -642,7 +642,6 @@ private fun PlayerBody(
     var swipeHint by remember { mutableStateOf<String?>(null) }
     var speedHint by remember { mutableStateOf<String?>(null) }
     var brightnessHint by remember { mutableStateOf<String?>(null) }
-    var volumeHint by remember { mutableStateOf<String?>(null) }
     var dragAccumPx by remember { mutableFloatStateOf(0f) }
     var dragBasePos by remember { mutableLongStateOf(0L) }
     var boostActive by remember { mutableStateOf(false) }
@@ -666,14 +665,6 @@ private fun PlayerBody(
         val lp = activity.window.attributes
         lp.screenBrightness = clamped
         activity.window.attributes = lp
-    }
-
-    fun adjustVolumePercent(deltaFraction: Float): Int {
-        val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
-        val cur = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
-        val next = (cur + deltaFraction * max).toInt().coerceIn(0, max)
-        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, next, 0)
-        return ((next.toFloat() / max) * 100f).toInt()
     }
 
     fun applyOrient(mode: OrientMode, lockControls: Boolean) {
@@ -834,9 +825,6 @@ private fun PlayerBody(
     LaunchedEffect(brightnessHint) {
         if (brightnessHint != null) { delay(800); brightnessHint = null }
     }
-    LaunchedEffect(volumeHint) {
-        if (volumeHint != null) { delay(800); volumeHint = null }
-    }
     LaunchedEffect(externalHint) {
         if (externalHint != null) { delay(2500); externalHint = null }
     }
@@ -967,7 +955,7 @@ private fun PlayerBody(
                         }
                     )
                 }
-                // Unified 1-finger drag: horizontal = seek; left vertical = brightness; right vertical = volume.
+                // Unified 1-finger drag: horizontal = seek; left vertical = brightness (volume uses hardware buttons).
                 // Angle/threshold keeps vertical and horizontal from fighting.
                 .pointerInput(locked, durationMs, swipeSeekSeconds, screenWidthPx, screenHeightPx) {
                     if (locked) return@pointerInput
@@ -975,7 +963,7 @@ private fun PlayerBody(
                         val down = awaitFirstDown(requireUnconsumed = false)
                         var totalX = 0f
                         var totalY = 0f
-                        var mode = 0 // 0 undecided, 1 seek, 2 brightness, 3 volume
+                        var mode = 0 // 0 undecided, 1 seek, 2 brightness
                         var baseBright = brightness01
                         var decided = false
                         val startX = down.position.x
@@ -1007,14 +995,10 @@ private fun PlayerBody(
                                         seeking = true
                                         controlsVisible = true
                                     }
-                                    // Clear vertical → brightness (left) / volume (right)
+                                    // Clear vertical → brightness (left third only; volume uses hardware keys)
                                     ay >= ax * 1.2f -> {
                                         decided = true
-                                        mode = when {
-                                            startX < third -> 2
-                                            startX > size.width - third -> 3
-                                            else -> 0 // middle vertical: ignore
-                                        }
+                                        mode = if (startX < third) 2 else 0
                                         if (mode == 2) baseBright = brightness01
                                     }
                                     // Ambiguous angle: wait for a clearer direction
@@ -1039,12 +1023,6 @@ private fun PlayerBody(
                                     val delta = -totalY / screenHeightPx
                                     setWindowBrightness(baseBright + delta)
                                     brightnessHint = "亮度 ${(brightness01 * 100).toInt()}%"
-                                    change.consume()
-                                }
-                                3 -> {
-                                    val delta = -dy / screenHeightPx
-                                    val pct = adjustVolumePercent(delta)
-                                    volumeHint = "音量 $pct%"
                                     change.consume()
                                 }
                             }
@@ -1114,7 +1092,7 @@ private fun PlayerBody(
                     .padding(12.dp)
             )
         } else if (buffering && !subtitleLoading && swipeHint == null && speedHint == null &&
-            brightnessHint == null && volumeHint == null
+            brightnessHint == null
         ) {
             Text("缓冲中…", color = Color.White, modifier = Modifier.align(Alignment.Center))
         }
@@ -1176,7 +1154,7 @@ private fun PlayerBody(
             }
         }
 
-        val centerHint = brightnessHint ?: volumeHint ?: swipeHint
+        val centerHint = brightnessHint ?: swipeHint
         if (centerHint != null) {
             Text(
                 centerHint,

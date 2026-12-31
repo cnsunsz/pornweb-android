@@ -88,7 +88,7 @@ import com.pornweb.android.data.PasswordChangeRequest
 import com.pornweb.android.data.PaymentOrderStatusResponse
 import com.pornweb.android.data.User
 import com.pornweb.android.ui.components.AccessRenewDialog
-import com.pornweb.android.ui.components.PosterCard
+import com.pornweb.android.ui.components.ContinueWatchingCard
 import com.pornweb.android.ui.components.UsdtRenewDialog
 import com.pornweb.android.ui.theme.LiquidDockBottomPadding
 import com.pornweb.android.ui.theme.LiquidGlassBadge
@@ -319,7 +319,7 @@ fun SettingsScreen(
                 // 4. Watch History / Continue Watching Carousel (各大视频 App 灵魂区块)
                 WatchHistorySection(
                     items = historyItems,
-                    imageOf = { c.resolveImage(it) },
+                    imageOf = { c.resolveImage(it, "fanart") },
                     onOpenMedia = onOpenMedia
                 )
 
@@ -1026,13 +1026,10 @@ private fun WatchHistorySection(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(items, key = { it.mediaId() }) { item ->
-                    PosterCard(
+                    ContinueWatchingCard(
                         item = item,
                         imageUrl = imageOf(item),
-                        width = 158.dp,
-                        aspectRatio = 16f / 9f,
-                        showProgress = true,
-                        showDuration = true
+                        width = 212.dp
                     ) {
                         onOpenMedia(item.mediaId())
                     }

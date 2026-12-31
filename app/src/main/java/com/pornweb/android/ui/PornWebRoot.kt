@@ -218,6 +218,7 @@ fun PornWebRoot() {
                 composable("home") {
                     HomeScreen(
                         onOpenMedia = { id -> nav.navigate("detail/$id") },
+                        onPlayMedia = { id -> nav.navigate("player/$id?part=0&resume=1") },
                         onOpenLibrary = { folder ->
                             val encoded = android.net.Uri.encode(folder ?: "")
                             nav.navigate("library?folder=$encoded")

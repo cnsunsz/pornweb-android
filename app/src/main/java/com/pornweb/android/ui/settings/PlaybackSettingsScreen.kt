@@ -196,7 +196,7 @@ fun PlaybackSettingsScreen(onBack: () -> Unit) {
             // Hints Card
             LiquidGlassCard(contentPadding = PaddingValues(14.dp)) {
                 Text(
-                    "提示：播放页左栏锁定/旋转/选集，右栏截图/铺满/字幕/倍速；右上角 ⋯ 可切换音轨。锁定后仅可点解锁。",
+                    "提示：左侧上下滑动调节亮度，音量请使用手机物理音量键调节（防止误触）；左右滑动快进/快退，双指缩放画面。",
                     color = PwMuted,
                     style = MaterialTheme.typography.bodySmall
                 )
